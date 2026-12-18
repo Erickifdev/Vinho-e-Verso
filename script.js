@@ -356,6 +356,7 @@
       all: 'ARQUIVO PESSOAL', poemas: 'POEMAS', anotacoes: 'TEXTOS', ideias: 'IDEIAS', projetos: 'PROJETOS', arquivos: 'ARQUIVOS', favorites: 'FAVORITOS'
     };
     byId('welcomeEyebrow').textContent = sectionEyebrows[activeFolder] || 'COLEÇÃO PESSOAL';
+    byId('welcomeEyebrow').hidden = activeFolder !== 'all';
     byId('pageTitle').innerHTML = `${escapeHTML(title === 'Tudo' ? 'Palavras que ficam' : title)}<span class="title-dot">.</span>`;
     byId('pageDescription').textContent = descriptions[activeFolder] || `Tudo que você guardou em ${title}.`;
     byId('sectionEyebrow').textContent = activeFolder === 'all' ? 'SUA BIBLIOTECA' : 'COLEÇÃO';
@@ -452,6 +453,8 @@
   function openEntryModal(entry = null, preferredKind = null) {
     byId('entryForm').reset();
     byId('entryId').value = entry?.id || '';
+    if (entry) activeEntryId = entry.id;
+    byId('deleteEntry').hidden = !entry;
     byId('entryModalTitle').innerHTML = entry ? 'Editar item<span class="title-dot">.</span>' : 'Um espaço para isso<span class="title-dot">.</span>';
     byId('entryTitle').value = entry?.title || '';
     byId('entryTags').value = entry?.tags?.join(', ') || '';

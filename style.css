@@ -631,3 +631,50 @@ html{scrollbar-color:#4a3330 #15110f}
   .stats-grid{gap:8px 24px}
   .poem-detail{font-size:calc(var(--read-size,1)*21px)}
 }
+
+/* ===== v7: ações na barra fixa; apagar dentro da edição ===== */
+.detail-tools{flex-wrap:wrap;justify-content:flex-end}
+.detail-tools .bar-action{padding:0 13px}
+.detail-tools .bar-edit{border-color:var(--copper);color:#f4dfd4}
+.paper .detail-tools .bar-edit{border-color:#762b3b;color:#762b3b}
+.modal-actions .text-danger{margin-right:auto}
+@media(max-width:520px){.modal-actions{flex-wrap:wrap}.modal-actions .text-danger{flex:1 0 100%;margin:0 0 8px}}
+
+/* ===== v8: acabamento final ===== */
+.skip-link{position:absolute;z-index:40;top:-70px;left:12px;padding:10px 14px;border-radius:2px;background:var(--wine);color:#fff3ea;font-size:13px;text-decoration:none}
+.skip-link:focus{top:12px}
+
+/* busca com ícone em SVG */
+.search-box>svg{flex:none}
+
+/* ritmo vertical: o conteúdo aparece mais cedo */
+.welcome-row{padding:6px 0 20px}
+.welcome-row h1{margin:10px 0 8px;font-size:clamp(42px,5.6vw,68px)}
+.stats-grid{margin:10px 0 18px;padding:10px 0}
+.library-toolbar{margin:14px 0 8px}
+.library-toolbar h2{margin:0}
+#sectionEyebrow{display:none}
+
+/* as abas repetem o menu lateral: só aparecem onde o menu fica escondido */
+@media(min-width:761px){.content-tabs{display:none}}
+
+/* botões */
+.primary-button:disabled,.secondary-button:disabled{opacity:.55;cursor:progress}
+.modal-actions .primary-button>span{display:none}
+
+/* leitura: linhas longas demais em ideias, projetos e arquivos */
+.detail-modal[data-kind='project'] .detail-content,
+.detail-modal[data-kind='file'] .detail-content,
+.detail-modal[data-kind='folder'] .detail-content{max-width:68ch;margin-inline:auto}
+.detail-modal[data-kind='idea'] .detail-content{max-width:62ch;margin-inline:auto}
+
+/* alvos de toque maiores em telas de toque */
+@media(pointer:coarse){
+  .favorite-button{width:40px;height:40px}
+  .custom-folder-delete,.custom-folder-edit{min-width:36px;min-height:36px}
+  .nav-link{min-height:44px}
+  .modal-close{width:40px;height:40px}
+}
+
+/* celular: 5 atalhos em 2 colunas deixavam um sozinho */
+@media(max-width:520px){.quick-action:last-child:nth-child(odd){grid-column:1/-1}}
