@@ -10,7 +10,7 @@
   ];
   const KIND_INFO = {
     text: { label: 'Texto', icon: '▤' }, poem: { label: 'Poema', icon: '✎' },
-    idea: { label: 'Ideia', icon: '✧' }, project: { label: 'Projeto', icon: '◈' }, file: { label: 'Arquivo', icon: '▧' }, folder: { label: 'Pasta de trabalho', icon: '▣' }
+    idea: { label: 'Ideia', icon: '✧' }, project: { label: 'Projeto', icon: '◈' }, file: { label: 'Arquivo', icon: '▧' }, folder: { label: 'Pasta de arquivos', icon: '▣' }
   };
   const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
@@ -40,6 +40,9 @@
   let authBusy = false;
   let activeFolder = 'all';
   let activeKind = 'all';
+  let activeTag = '';
+  let activeFileType = '';
+  let activeType = '';
   let activeEntryId = null;
   let pendingBackup = null;
   let toastTimer;
@@ -61,7 +64,7 @@
       normalized.entries = raw.entries.filter(entry => entry && entry.id).map(entry => ({
         id: String(entry.id), title: String(entry.title || 'Sem título'), folderId: normalized.folders.some(folder => folder.id === entry.folderId) ? entry.folderId : 'anotacoes',
         kind: Object.hasOwn(KIND_INFO, entry.kind) ? entry.kind : 'text', text: String(entry.text || ''),
-        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], favorite: Boolean(entry.favorite),
+        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], epigraph: String(entry.epigraph || '').slice(0, 240), epigraphEnd: Boolean(entry.epigraphEnd), favorite: Boolean(entry.favorite),
         createdAt: entry.createdAt || new Date().toISOString(), updatedAt: entry.updatedAt || entry.createdAt || new Date().toISOString(),
         file: entry.file && typeof entry.file === 'object' ? { path: String(entry.file.path || ''), name: String(entry.file.name || 'arquivo'), size: Number(entry.file.size) || 0, type: String(entry.file.type || 'application/octet-stream') } : null,
         files: Array.isArray(entry.files) ? entry.files.filter(file => file && file.path).map(file => ({ path: String(file.path), name: String(file.name || 'arquivo'), relativePath: String(file.relativePath || file.name || 'arquivo'), size: Number(file.size) || 0, type: String(file.type || 'application/octet-stream') })) : []
@@ -222,7 +225,7 @@
     const redirectTo = `${window.location.origin}${window.location.pathname}`;
     const { data: result, error } = await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } });
     authBusy = false;
-    if (error) { showToast(error.message); return; }
+    if (error) { showToast('Não consegui criar a conta. Confira o e-mail e tente novamente.'); return; }
     if (result.session) closeModals();
     else { byId('authDescription').textContent = 'Conta criada! Confirme pelo link enviado ao seu e-mail e depois entre.'; byId('createAccount').hidden = true; showToast('Confira seu e-mail para confirmar a conta.'); }
   }
@@ -287,23 +290,30 @@
     byId('countArquivos').textContent = folderCount('arquivos');
     byId('countFavorites').textContent = data.entries.filter(entry => entry.favorite).length;
     byId('statItems').textContent = data.entries.length;
-    byId('statFolders').textContent = data.folders.length;
+    const dayKey = value => { const d = new Date(value); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+    const days = new Set(data.entries.map(entry => dayKey(entry.createdAt)));
+    byId('statFolders').textContent = data.entries.filter(entry => new Date(entry.createdAt).getTime() >= Date.now() - 7 * 864e5).length;
+    let streak = 0; const cursor = new Date();
+    if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+    while (days.has(dayKey(cursor))) { streak += 1; cursor.setDate(cursor.getDate() - 1); }
+    byId('statStreak').textContent = streak ? `Sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'} guardando algo` : 'Guarde algo hoje para começar uma sequência';
     byId('statFavorites').textContent = data.entries.filter(entry => entry.favorite).length;
     byId('poemTotal').textContent = folderCount('poemas');
   }
 
   function renderCustomFolders() {
     const custom = data.folders.filter(folder => !folder.builtIn);
-    byId('customFolders').innerHTML = custom.length ? custom.map(folder => `<div class="custom-folder-wrap"><button class="custom-folder ${activeFolder === folder.id ? 'active' : ''}" data-folder="${escapeHTML(folder.id)}"><span>${escapeHTML(folder.icon || '▣')}</span><span>${escapeHTML(folder.name)}</span><span class="folder-count">${folderCount(folder.id)}</span></button><button class="custom-folder-delete" data-delete-folder="${escapeHTML(folder.id)}" aria-label="Apagar coleção ${escapeHTML(folder.name)}" title="Apagar coleção">×</button></div>`).join('') : '<div class="folder-empty">Crie uma coleção sua com o +</div>';
+    byId('customFolders').innerHTML = custom.length ? custom.map(folder => `<div class="custom-folder-wrap"><button class="custom-folder ${activeFolder === folder.id ? 'active' : ''}" data-folder="${escapeHTML(folder.id)}"><span>${escapeHTML(folder.icon || '▣')}</span><span>${escapeHTML(folder.name)}</span><span class="folder-count">${folderCount(folder.id)}</span></button><button class="custom-folder-edit" data-rename-folder="${escapeHTML(folder.id)}" aria-label="Renomear coleção ${escapeHTML(folder.name)}" title="Renomear coleção">Editar</button><button class="custom-folder-delete" data-delete-folder="${escapeHTML(folder.id)}" aria-label="Apagar coleção ${escapeHTML(folder.name)}" title="Apagar coleção">×</button></div>`).join('') : '<div class="folder-empty">Crie uma coleção sua com o +</div>';
     $$('[data-folder]', byId('customFolders')).forEach(button => button.addEventListener('click', () => selectFolder(button.dataset.folder)));
     $$('[data-delete-folder]', byId('customFolders')).forEach(button => button.addEventListener('click', event => { event.stopPropagation(); deleteFolder(button.dataset.deleteFolder); }));
+    $$('[data-rename-folder]', byId('customFolders')).forEach(button => button.addEventListener('click', event => { event.stopPropagation(); openFolderModal(findFolder(button.dataset.renameFolder)); }));
   }
 
   function renderHeader() {
     const folder = findFolder(activeFolder);
     const title = activeFolder === 'all' ? 'Tudo' : activeFolder === 'favorites' ? 'Favoritos' : folder?.name || 'Tudo';
     const descriptions = {
-      all: 'Um arquivo pessoal para seus poemas, textos, ideias e projetos.',
+      all: `${greeting()}. Um arquivo pessoal para seus poemas, textos, ideias e projetos.`,
       poemas: 'Seus versos, rascunhos e poemas completos.', ideias: 'Pensamentos soltos que merecem ser guardados.',
       projetos: 'Planos, trabalhos e coisas que você está criando.', anotacoes: 'Textos e notas que você quer encontrar depois.',
       arquivos: 'Seus arquivos pessoais, organizados em um só lugar.', favorites: 'Acesso rápido às coisas que você mais gosta.'
@@ -314,9 +324,9 @@
       anotacoes: { symbol: '▤', eyebrow: 'CADERNO PESSOAL', heading: 'Textos para guardar e revisitar.', description: 'Rascunhos, pensamentos e escritos completos, reunidos num caderno só seu.', button: 'Escrever texto', count: 'text' },
       ideias: { symbol: '✧', eyebrow: 'MURAL DE IDEIAS', heading: 'Toda ideia pode virar algo.', description: 'Reúna inspirações, frases soltas e projetos que ainda estão começando.', button: 'Anotar ideia', count: 'idea' },
       projetos: { symbol: '◈', eyebrow: 'SUA OFICINA', heading: 'Criações em andamento.', description: 'Organize planos, referências e materiais dos seus projetos em um só lugar.', button: 'Criar projeto', count: 'project' },
-      arquivos: { symbol: '▧', eyebrow: 'ARQUIVO PESSOAL', heading: 'Seus arquivos, sempre à mão.', description: 'Guarde documentos e anexos com nome, coleção e etiquetas para encontrar depois.', button: 'Enviar arquivo', count: 'file' }
+      arquivos: { symbol: '▧', eyebrow: 'ARQUIVO PESSOAL', heading: 'Seus arquivos, sempre à mão.', description: 'Use “Arquivo” para um PDF ou imagem e “Pasta” para vários arquivos juntos. Filtre por tipo logo abaixo.', button: 'Enviar arquivo', count: 'file' }
     };
-    const customData = folder && !folder.builtIn ? { symbol: folder.icon || '▣', eyebrow: 'SUA COLEÇÃO', heading: folder.name, description: `Tudo o que você reuniu em ${folder.name}.`, button: 'Adicionar item', count: 'all' } : null;
+    const customData = folder && !folder.builtIn ? { symbol: folder.icon || '▣', eyebrow: 'SUA COLEÇÃO', heading: folder.name, description: typeSummary(folder.id), button: 'Adicionar item', count: 'all' } : null;
     const showcase = categoryData[activeFolder] || customData;
     const showCategory = !poemsView && Boolean(showcase);
     byId('libraryView').classList.toggle('poems-view', poemsView);
@@ -343,9 +353,7 @@
       button.setAttribute('aria-current', selected ? 'page' : 'false');
     });
     const sectionEyebrows = {
-      all: 'CADERNO PESSOAL · POEMAS · ACERVO', poemas: 'CADERNO DE POESIA · VERSOS E RASCUNHOS',
-      anotacoes: 'CADERNO PESSOAL · TEXTOS', ideias: 'MURAL PESSOAL · IDEIAS',
-      projetos: 'OFICINA PESSOAL · PROJETOS', arquivos: 'ARQUIVO PESSOAL · DOCUMENTOS', favorites: 'SELEÇÃO PESSOAL · FAVORITOS'
+      all: 'ARQUIVO PESSOAL', poemas: 'POEMAS', anotacoes: 'TEXTOS', ideias: 'IDEIAS', projetos: 'PROJETOS', arquivos: 'ARQUIVOS', favorites: 'FAVORITOS'
     };
     byId('welcomeEyebrow').textContent = sectionEyebrows[activeFolder] || 'COLEÇÃO PESSOAL';
     byId('pageTitle').innerHTML = `${escapeHTML(title === 'Tudo' ? 'Palavras que ficam' : title)}<span class="title-dot">.</span>`;
@@ -371,7 +379,7 @@
       const inKind = activeKind === 'all' || (activeKind === 'file' ? entry.kind === 'file' || entry.kind === 'folder' : entry.kind !== 'file' && entry.kind !== 'folder');
       const folderNames = (entry.files || []).map(file => `${file.name} ${file.relativePath}`).join(' ');
       const haystack = `${entry.title} ${entry.text} ${entry.tags.join(' ')} ${entry.file?.name || ''} ${folderNames}`.toLocaleLowerCase('pt-BR');
-      return inFolder && inCategory && inKind && (!query || haystack.includes(query));
+      return inFolder && inCategory && inKind && (!activeTag || entry.tags.includes(activeTag)) && (!activeFileType || fileCategory(entry) === activeFileType) && (!activeType || (activeType === 'file' ? entry.kind === 'file' || entry.kind === 'folder' : entry.kind === activeType)) && (!query || haystack.includes(query));
     });
     entries.sort((a, b) => sort === 'oldest' ? new Date(a.createdAt) - new Date(b.createdAt) : sort === 'az' ? a.title.localeCompare(b.title, 'pt-BR') : new Date(b.updatedAt) - new Date(a.updatedAt));
     return entries;
@@ -382,6 +390,7 @@
     const grid = byId('entryGrid');
     const query = byId('searchInput').value.trim();
     byId('quickActions').hidden = activeFolder !== 'all' || Boolean(query);
+    renderTypeRow(); renderFileTypes(); renderTagRow(); renderResume();
     if (!entries.length) {
       const emptyCopy = {
         poemas: ['Seus versos começam aqui.', 'Escreva um poema ou importe um arquivo .txt ou .md.', 'Escrever poema', '✎'],
@@ -401,10 +410,10 @@
     grid.innerHTML = entries.map(entry => {
       const folder = findFolder(entry.folderId);
       const info = KIND_INFO[entry.kind] || KIND_INFO.text;
-      const excerpt = entry.kind === 'file' ? `<div class="entry-file-line"><span>▧</span><span>${escapeHTML(entry.file?.name || 'Arquivo anexado')} · ${formatSize(entry.file?.size || 0)}</span></div>` : entry.kind === 'folder' ? `<div class="entry-file-line"><span>▣</span><span>${entry.files.length} arquivos · ${escapeHTML(entry.files[0]?.relativePath || 'Pasta de trabalho')}</span></div>` : `<p class="entry-excerpt">${escapeHTML(entry.text || 'Sem conteúdo ainda.')}</p>`;
+      const excerpt = entry.kind === 'file' ? `<div class="entry-file-line"><span class="file-type">${fileBadge(entry)}</span><span>${escapeHTML(entry.file?.name || 'Arquivo anexado')} · ${formatSize(entry.file?.size || 0)}</span></div>` : entry.kind === 'folder' ? `<div class="entry-file-line"><span class="file-type">${fileBadge(entry)}</span><span>${entry.files.length} arquivos · ${escapeHTML(entry.files[0]?.relativePath || 'Pasta de trabalho')}</span></div>` : `<p class="entry-excerpt">${escapeHTML(entry.text || 'Sem conteúdo ainda.')}</p>`;
       const tags = entry.tags.length ? `<div class="entry-tags">${entry.tags.slice(0, 3).map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('')}</div>` : '';
       const cardClass = { poem: 'poem-card', text: 'text-card', idea: 'idea-card', project: 'project-card', file: 'file-card', folder: 'file-card folder-card' }[entry.kind] || 'text-card';
-      return `<article class="entry-card ${cardClass}" data-open-entry="${escapeHTML(entry.id)}" tabindex="0"><div class="entry-card-top"><div class="entry-type" data-kind="${escapeHTML(entry.kind)}"><span class="entry-type-icon">${info.icon}</span>${info.label}</div><button class="favorite-button ${entry.favorite ? 'active' : ''}" data-favorite="${escapeHTML(entry.id)}" aria-label="${entry.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" title="Favorito">${entry.favorite ? '♥' : '♡'}</button></div><h3>${escapeHTML(entry.title)}</h3>${excerpt}${tags}<div class="entry-card-foot"><span class="entry-folder-label">${escapeHTML(folder?.name || 'Anotações')}</span><span>${entryDate(entry)}</span></div></article>`;
+      return `<article class="entry-card ${cardClass}" data-open-entry="${escapeHTML(entry.id)}" tabindex="0"><div class="entry-card-top"><div class="entry-type" data-kind="${escapeHTML(entry.kind)}"><span class="entry-type-icon">${info.icon}</span>${info.label}${Date.now() - new Date(entry.createdAt).getTime() < 864e5 ? '<span class="new-badge">Novo</span>' : ''}</div><button class="favorite-button ${entry.favorite ? 'active' : ''}" data-favorite="${escapeHTML(entry.id)}" aria-label="${entry.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" title="Favorito">${entry.favorite ? '♥' : '♡'}</button></div><h3>${escapeHTML(entry.title)}</h3>${entry.epigraph && !entry.epigraphEnd ? `<p class="entry-epigraph">${escapeHTML(entry.epigraph)}</p>` : ''}${excerpt}${tags}<div class="entry-card-foot"><span class="entry-folder-label">em ${escapeHTML(folder?.name || 'Anotações')}</span><span>${entryDate(entry)}</span></div></article>`;
     }).join('');
     $$('[data-open-entry]', grid).forEach(card => {
       card.addEventListener('click', event => { if (!event.target.closest('[data-favorite]')) openEntry(card.dataset.openEntry); });
@@ -414,7 +423,8 @@
   }
 
   function selectFolder(folderId) {
-    activeFolder = folderId;
+    activeFolder = folderId; activeTag = ''; activeFileType = ''; activeType = ''; closeSidebar();
+    byId('entryGrid').classList.add('animate'); setTimeout(() => byId('entryGrid').classList.remove('animate'), 900);
     activeKind = 'all';
     $$('.filter-chip').forEach(button => button.classList.toggle('active', button.dataset.kind === 'all'));
     renderCustomFolders(); renderHeader(); renderEntries();
@@ -431,7 +441,8 @@
   function closeModals() { $$('dialog[open]').forEach(dialog => dialog.close()); }
   function showToast(message) {
     const toast = byId('toast'); toast.textContent = message; toast.classList.add('visible');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('visible'), 2700);
+    try { if (!toast.matches(':popover-open')) toast.showPopover(); } catch {}
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.classList.remove('visible'); setTimeout(() => { try { if (!toast.classList.contains('visible')) toast.hidePopover(); } catch {} }, 260); }, 2700);
   }
 
   function fillFolderOptions(selectedId) {
@@ -445,6 +456,7 @@
     byId('entryTitle').value = entry?.title || '';
     byId('entryTags').value = entry?.tags?.join(', ') || '';
     byId('entryContent').value = entry?.text || '';
+    byId('entryEpigraph').value = entry?.epigraph || ''; byId('entryEpigraphPos').value = entry?.epigraphEnd ? 'end' : 'top';
     byId('textImportFile').value = '';
     const suggestedKind = activeFolder === 'poemas' ? 'poem' : activeFolder === 'ideias' ? 'idea' : activeFolder === 'projetos' ? 'project' : activeFolder === 'arquivos' ? 'file' : 'text';
     const kind = entry?.kind || preferredKind || suggestedKind;
@@ -456,7 +468,7 @@
     updateKindFields(Boolean((entry?.kind === 'file' && entry.file) || (entry?.kind === 'folder' && entry.files?.length)));
     if (entry?.file) byId('fileHelp').textContent = `Anexado: ${entry.file.name}. Selecione outro para substituir.`;
     if (entry?.files?.length) byId('fileHelp').textContent = `Pasta atual com ${entry.files.length} arquivos. Selecione outra pasta para substituir.`;
-    openModal(byId('entryModal')); setTimeout(() => byId('entryTitle').focus(), 40);
+    updateEditorCount(); openModal(byId('entryModal')); setTimeout(() => byId('entryTitle').focus(), 40);
   }
 
   function updateKindFields(hasExistingFile = false) {
@@ -469,6 +481,7 @@
     byId('singleFileField').hidden = !isFile;
     byId('folderFilesField').hidden = !isFolder;
     byId('poemGuidance').hidden = !isPoem;
+    byId('fileAuthNote').hidden = !(isFile || isFolder) || Boolean(currentUser);
     byId('contentLabel').textContent = isPoem ? 'Seu poema' : byId('entryKind').value === 'text' ? 'Seu texto' : 'Seu conteúdo';
     byId('entryContent').placeholder = isPoem
       ? 'Escreva seus versos aqui…\n\nSepare as estrofes com uma linha em branco.'
@@ -489,7 +502,7 @@
     try {
       const text = await file.text();
       if (!text.trim()) { showToast('Esse arquivo está vazio.'); return; }
-      byId('entryContent').value = text;
+      byId('entryContent').value = text; updateEditorCount();
       if (!byId('entryTitle').value.trim()) byId('entryTitle').value = file.name.replace(/\.(txt|md)$/i, '');
       showToast('Texto importado. Revise e guarde quando estiver pronto.');
     } catch {
@@ -569,7 +582,7 @@
       id: entryId, title,
       folderId: isUpload && byId('entryFolder').value === 'arquivos' ? 'arquivos' : byId('entryFolder').value,
       kind, text: isUpload ? '' : byId('entryContent').value,
-      tags: parseTags(byId('entryTags').value), favorite: previous?.favorite || false,
+      tags: parseTags(byId('entryTags').value), epigraph: isUpload ? '' : byId('entryEpigraph').value.trim(), epigraphEnd: !isUpload && byId('entryEpigraphPos').value === 'end', favorite: previous?.favorite || false,
       createdAt: previous?.createdAt || now, updatedAt: now, file: fileMeta, files: filesMeta
     };
     const replacedPaths = [previous?.file?.path, ...(previous?.files || []).map(file => file.path)].filter(Boolean).filter(path => !uploadedPaths.includes(path));
@@ -592,12 +605,15 @@
   function openEntry(id) {
     const entry = findEntry(id); if (!entry) return;
     activeEntryId = id;
+    try { localStorage.setItem('vv.ultimo', id); } catch {}
     const folder = findFolder(entry.folderId), info = KIND_INFO[entry.kind] || KIND_INFO.text;
-    byId('detailMeta').textContent = `${folder?.name || 'Coleção'} · ${info.label} · ${entryDate(entry)}`;
-    byId('detailTitle').textContent = entry.title;
+    byId('detailMeta').textContent = `${info.label} · em ${folder?.name || 'Coleção'} · ${entryDate(entry)}`;
+    byId('detailTitle').textContent = entry.title; detailChrome(entry);
     byId('detailTags').innerHTML = entry.tags.map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
     byId('detailContent').hidden = entry.kind === 'file' || entry.kind === 'folder';
-    byId('detailContent').textContent = entry.text;
+    const shownText = entry.kind === 'poem' ? entry.text.replace(/^(?:[ \t]*\r?\n)+/, '') : entry.text;
+    byId('detailContent').textContent = shownText;
+    byId('detailContent').classList.toggle('has-dropcap', entry.kind === 'poem' && /^["“‘'«(]?\p{L}/u.test(shownText));
     byId('detailContent').classList.toggle('poem-detail', entry.kind === 'poem');
     byId('detailFile').hidden = entry.kind !== 'file' && entry.kind !== 'folder';
     byId('detailFile').innerHTML = entry.kind === 'folder'
@@ -605,7 +621,120 @@
       : entry.kind === 'file' ? `${escapeHTML(entry.file?.name || 'Arquivo')} · ${formatSize(entry.file?.size || 0)}` : '';
     byId('downloadEntry').hidden = entry.kind !== 'file' && entry.kind !== 'folder';
     byId('downloadEntry').innerHTML = entry.kind === 'folder' ? 'Baixar pasta (.zip) <span>↓</span>' : 'Baixar arquivo <span>↓</span>';
-    openModal(byId('detailModal'));
+    openModal(byId('detailModal')); byId('detailModal').scrollTop = 0;
+  }
+
+  const READ_KEY = 'vv.leitura';
+  function readSize() { try { return Number(localStorage.getItem(READ_KEY)) || 1; } catch { return 1; } }
+  function applyReadSize(size) { byId('detailModal').style.setProperty('--read-size', size); }
+  function stepReadSize(delta) {
+    const next = Math.min(1.6, Math.max(0.8, Math.round((readSize() + delta) * 10) / 10));
+    try { localStorage.setItem(READ_KEY, String(next)); } catch {}
+    applyReadSize(next);
+  }
+  function stepEntry(delta) {
+    const ids = filteredEntries().map(item => item.id), target = ids[ids.indexOf(activeEntryId) + delta];
+    if (target) openEntry(target);
+  }
+  function detailChrome(entry) {
+    const ids = filteredEntries().map(item => item.id), at = ids.indexOf(entry.id);
+    byId('detailModal').classList.toggle('is-poem', entry.kind === 'poem');
+    byId('detailModal').dataset.kind = entry.kind;
+    byId('detailEpigraphTop').textContent = byId('detailEpigraphEnd').textContent = entry.epigraph || '';
+    byId('detailEpigraphTop').hidden = !entry.epigraph || entry.epigraphEnd;
+    byId('detailEpigraphEnd').hidden = !entry.epigraph || !entry.epigraphEnd;
+    applyReadSize(readSize());
+    byId('copyEntry').hidden = entry.kind === 'file' || entry.kind === 'folder';
+    byId('detailPos').textContent = at >= 0 ? `${at + 1} de ${ids.length}` : '';
+    byId('prevEntry').disabled = at <= 0;
+    byId('nextEntry').disabled = at < 0 || at >= ids.length - 1;
+    byId('detailProgress').style.width = '0';
+    applyPaper();
+    if (entry.kind !== 'file' && entry.kind !== 'folder' && entry.text.trim()) {
+      const words = entry.text.trim().split(/\s+/).length, verses = entry.text.split('\n').filter(line => line.trim()).length;
+      byId('detailMeta').textContent += entry.kind === 'poem' ? ` · ${verses} ${verses === 1 ? 'verso' : 'versos'}` : ` · ${Math.max(1, Math.ceil(words / 200))} min de leitura`;
+    }
+  }
+
+  function typeSummary(folderId) {
+    const names = { poem: ['poema', 'poemas'], text: ['texto', 'textos'], idea: ['ideia', 'ideias'], project: ['projeto', 'projetos'], file: ['arquivo', 'arquivos'], folder: ['pasta', 'pastas'] };
+    const counts = {};
+    data.entries.filter(entry => entry.folderId === folderId).forEach(entry => { counts[entry.kind] = (counts[entry.kind] || 0) + 1; });
+    const parts = Object.entries(counts).map(([kind, n]) => `${n} ${names[kind]?.[n === 1 ? 0 : 1] || 'itens'}`);
+    return parts.length ? `Reúne ${parts.join(' · ')}.` : 'Uma estante sua, ainda vazia: guarde aqui poemas, textos, ideias ou arquivos.';
+  }
+  function renderTypeRow() {
+    const row = byId('filterRow');
+    const builtInType = data.folders.some(folder => folder.builtIn && folder.id === activeFolder);
+    const scope = data.entries.filter(entry => activeFolder === 'all' || (activeFolder === 'favorites' ? entry.favorite : entry.folderId === activeFolder));
+    row.hidden = builtInType || !scope.length;
+    if (builtInType) activeType = '';
+    if (row.hidden) return;
+    const countOf = key => scope.filter(entry => key === 'file' ? entry.kind === 'file' || entry.kind === 'folder' : entry.kind === key).length;
+    if (activeType && !countOf(activeType)) activeType = '';
+    const chip = (key, label, count) => `<button type="button" class="tag-chip ${activeType === key ? 'active' : ''}" data-type="${key}" aria-pressed="${activeType === key}">${label} <small>${count}</small></button>`;
+    row.innerHTML = `<span class="tag-row-label">Tipo</span>${chip('', 'Todos', scope.length)}${[['poem', 'Poemas'], ['text', 'Textos'], ['idea', 'Ideias'], ['project', 'Projetos'], ['file', 'Arquivos']].map(([key, label]) => countOf(key) ? chip(key, label, countOf(key)) : '').join('')}`;
+    $$('[data-type]', row).forEach(button => button.addEventListener('click', () => { activeType = button.dataset.type; renderEntries(); }));
+  }
+  function fileCategory(entry) {
+    if (entry.kind === 'folder') return 'folder';
+    if (entry.kind !== 'file') return '';
+    const type = entry.file?.type || '', name = (entry.file?.name || '').toLowerCase();
+    if (type.startsWith('image/')) return 'image';
+    if (type === 'application/pdf' || name.endsWith('.pdf')) return 'pdf';
+    return 'other';
+  }
+  function fileBadge(entry) {
+    const category = fileCategory(entry);
+    if (category === 'folder') return 'PASTA';
+    if (category === 'pdf') return 'PDF';
+    if (category === 'image') return 'IMAGEM';
+    const name = entry.file?.name || '', ext = name.includes('.') ? name.split('.').pop() : '';
+    return ext && ext.length <= 4 ? ext.toUpperCase() : 'ARQUIVO';
+  }
+  function renderFileTypes() {
+    const row = byId('fileTypeRow');
+    row.hidden = activeFolder !== 'arquivos';
+    if (row.hidden) return;
+    const files = data.entries.filter(entry => entry.folderId === 'arquivos');
+    const chip = (key, label, count) => `<button type="button" class="tag-chip ${activeFileType === key ? 'active' : ''}" data-filetype="${key}" aria-pressed="${activeFileType === key}">${label} <small>${count}</small></button>`;
+    row.innerHTML = `<span class="tag-row-label">Tipo</span>${chip('', 'Todos', files.length)}${[['pdf', 'PDFs'], ['image', 'Imagens'], ['folder', 'Pastas'], ['other', 'Outros']].map(([key, label]) => { const count = files.filter(entry => fileCategory(entry) === key).length; return count ? chip(key, label, count) : ''; }).join('')}`;
+    $$('[data-filetype]', row).forEach(button => button.addEventListener('click', () => { activeFileType = button.dataset.filetype; renderEntries(); }));
+  }
+  function greeting() { const h = new Date().getHours(); return h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
+  function updateEditorCount() {
+    const text = byId('entryContent').value, words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const verses = byId('entryKind').value === 'poem' ? ` · ${text.split('\n').filter(line => line.trim()).length} versos` : '';
+    byId('editorCount').textContent = `${words} ${words === 1 ? 'palavra' : 'palavras'}${verses} · ${text.length}/30000 caracteres`;
+  }
+  const PAPER_KEY = 'vv.papel';
+  function paperOn() { try { return localStorage.getItem(PAPER_KEY) === '1'; } catch { return false; } }
+  function applyPaper() {
+    const on = paperOn();
+    byId('detailModal').classList.toggle('paper', on);
+    byId('paperToggle').textContent = on ? 'Noite' : 'Papel';
+    byId('paperToggle').setAttribute('aria-pressed', String(on));
+    byId('paperToggle').setAttribute('aria-label', on ? 'Voltar ao modo noite' : 'Ler em modo papel claro');
+  }
+  function renderTagRow() {
+    const row = byId('tagRow');
+    const scope = data.entries.filter(entry => activeFolder === 'all' || (activeFolder === 'favorites' ? entry.favorite : entry.folderId === activeFolder));
+    const counts = new Map();
+    scope.forEach(entry => entry.tags.forEach(tag => counts.set(tag, (counts.get(tag) || 0) + 1)));
+    if (activeTag && !counts.has(activeTag)) activeTag = '';
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR')).slice(0, 14);
+    row.hidden = !top.length;
+    row.innerHTML = top.length ? `<span class="tag-row-label">Etiquetas</span>${top.map(([tag, n]) => `<button type="button" class="tag-chip ${tag === activeTag ? 'active' : ''}" data-tag="${escapeHTML(tag)}" aria-pressed="${tag === activeTag}">${escapeHTML(tag)} <small>${n}</small></button>`).join('')}` : '';
+    $$('[data-tag]', row).forEach(button => button.addEventListener('click', () => { activeTag = activeTag === button.dataset.tag ? '' : button.dataset.tag; renderEntries(); }));
+  }
+  function renderResume() {
+    let lastId = ''; try { lastId = localStorage.getItem('vv.ultimo') || ''; } catch {}
+    const last = lastId ? findEntry(lastId) : null, hasPoems = data.entries.some(entry => entry.kind === 'poem');
+    const visible = activeFolder === 'all' && !byId('searchInput').value.trim() && !activeTag && Boolean(last || hasPoems);
+    byId('resumeBar').hidden = !visible;
+    byId('resumeLink').hidden = !last;
+    byId('randomPoem').hidden = !hasPoems;
+    if (last) byId('resumeLink').innerHTML = `<strong>${escapeHTML(last.title)}</strong><span>${escapeHTML(kindText(last))} · ${escapeHTML(findFolder(last.folderId)?.name || 'Coleção')}</span>`;
   }
 
   function formatSize(size) {
@@ -643,9 +772,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function storedPathsPreview(entry) { return Boolean(entry.file?.path || entry.files?.length); }
   async function deleteEntry() {
     const entry = findEntry(activeEntryId);
-    if (!entry || !window.confirm(`Apagar “${entry.title}”?`)) return;
+    if (!entry || !window.confirm(`Apagar “${entry.title}” para sempre?${storedPathsPreview(entry) ? ' Os arquivos guardados nele também serão removidos.' : ''} Esta ação não pode ser desfeita.`)) return;
     const storedPaths = [entry.file?.path, ...(entry.files || []).map(file => file.path)].filter(Boolean);
     if (storedPaths.length && currentUser) {
       const { error } = await supabaseClient.storage.from('pif-files').remove(storedPaths);
@@ -663,12 +793,24 @@
     showToast(entry.favorite ? 'Adicionado aos favoritos.' : 'Removido dos favoritos.');
   }
 
-  function openFolderModal() { byId('folderForm').reset(); openModal(byId('folderModal')); setTimeout(() => byId('folderName').focus(), 40); }
+  function openFolderModal(folder = null) {
+    byId('folderForm').reset();
+    byId('folderEditId').value = folder?.id || ''; byId('folderName').value = folder?.name || '';
+    byId('folderModalTitle').innerHTML = folder ? 'Renomear coleção<span class="title-dot">.</span>' : 'Uma coleção nova<span class="title-dot">.</span>';
+    byId('folderSubmit').innerHTML = folder ? 'Salvar nome <span>→</span>' : 'Criar coleção <span>→</span>';
+    openModal(byId('folderModal')); setTimeout(() => byId('folderName').focus(), 40);
+  }
   function createFolder(event) {
     event.preventDefault();
     const name = byId('folderName').value.trim();
     if (!name) return;
-    if (data.folders.some(folder => folder.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) { showToast('Já existe uma coleção com esse nome.'); return; }
+    const editId = byId('folderEditId').value;
+    if (data.folders.some(folder => folder.id !== editId && folder.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) { showToast('Já existe uma coleção com esse nome.'); return; }
+    if (editId) {
+      const target = findFolder(editId);
+      if (target && !target.builtIn) { target.name = name; persist(); closeModals(); render(); showToast('Coleção renomeada.'); }
+      return;
+    }
     const folder = { id: `custom-${uid()}`, name, icon: '▣', builtIn: false };
     data.folders.push(folder); persist(); closeModals(); render(); selectFolder(folder.id); showToast('Coleção criada.');
   }
@@ -686,7 +828,8 @@
   }
 
   function openImportPicker() { byId('backupFile').click(); }
-  function closeSidebar() { byId('sidebar').classList.remove('open'); }
+  function setSidebar(open) { byId('sidebar').classList.toggle('open', open); byId('scrim').hidden = !open; byId('menuToggle').setAttribute('aria-expanded', String(open)); }
+  function closeSidebar() { setSidebar(false); }
 
   // Navigation and filters
   $$('[data-folder]').forEach(button => button.addEventListener('click', () => selectFolder(button.dataset.folder)));
@@ -696,10 +839,11 @@
   byId('searchInput').addEventListener('input', renderEntries);
   byId('sortSelect').addEventListener('change', renderEntries);
   document.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); byId('searchInput').focus(); } if (event.key === 'Escape') closeSidebar(); });
-  byId('menuToggle').addEventListener('click', () => byId('sidebar').classList.toggle('open'));
+  byId('menuToggle').addEventListener('click', () => setSidebar(!byId('sidebar').classList.contains('open')));
+  byId('scrim').addEventListener('click', closeSidebar);
   byId('newEntry').addEventListener('click', () => openEntryModal());
   $$('[data-create-kind]').forEach(button => button.addEventListener('click', () => openEntryModal(null, button.dataset.createKind)));
-  byId('addFolder').addEventListener('click', openFolderModal);
+  byId('addFolder').addEventListener('click', () => openFolderModal());
   byId('entryKind').addEventListener('change', () => {
     const kind = byId('entryKind').value;
     const automaticFolder = { poem: 'poemas', idea: 'ideias', project: 'projetos', file: 'arquivos', folder: 'arquivos' }[kind];
@@ -733,6 +877,33 @@
   byId('createAccount').addEventListener('click', createAccount);
   $$('[data-close-modal]').forEach(button => button.addEventListener('click', closeModals));
   $$('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); }));
+
+  byId('fontSmaller').addEventListener('click', () => stepReadSize(-0.1));
+  byId('fontBigger').addEventListener('click', () => stepReadSize(0.1));
+  byId('prevEntry').addEventListener('click', () => stepEntry(-1));
+  byId('nextEntry').addEventListener('click', () => stepEntry(1));
+  byId('copyEntry').addEventListener('click', async () => {
+    const entry = findEntry(activeEntryId); if (!entry) return;
+    try { await navigator.clipboard.writeText(entry.text); showToast('Texto copiado.'); } catch { showToast('Não consegui copiar o texto.'); }
+  });
+  byId('detailModal').addEventListener('scroll', () => {
+    const box = byId('detailModal'), max = box.scrollHeight - box.clientHeight;
+    byId('detailProgress').style.width = max > 0 ? `${Math.min(100, box.scrollTop / max * 100)}%` : '0';
+  });
+  document.addEventListener('keydown', event => {
+    if (!byId('detailModal').open || event.target.closest('input, textarea, select') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowRight') stepEntry(1);
+    if (event.key === 'ArrowLeft') stepEntry(-1);
+  });
+
+  byId('entryContent').addEventListener('input', updateEditorCount);
+  byId('entryKind').addEventListener('change', updateEditorCount);
+  byId('paperToggle').addEventListener('click', () => { try { localStorage.setItem(PAPER_KEY, paperOn() ? '0' : '1'); } catch {} applyPaper(); });
+  byId('resumeLink').addEventListener('click', () => { let id = ''; try { id = localStorage.getItem('vv.ultimo') || ''; } catch {} if (findEntry(id)) openEntry(id); });
+  byId('randomPoem').addEventListener('click', () => {
+    const poems = data.entries.filter(entry => entry.kind === 'poem');
+    if (poems.length) openEntry(poems[Math.floor(Math.random() * poems.length)].id);
+  });
 
   render(); updateAuthView(); initializeAuth();
 })();
