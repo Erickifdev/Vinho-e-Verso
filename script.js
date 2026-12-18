@@ -64,7 +64,7 @@
       normalized.entries = raw.entries.filter(entry => entry && entry.id).map(entry => ({
         id: String(entry.id), title: String(entry.title || 'Sem título'), folderId: normalized.folders.some(folder => folder.id === entry.folderId) ? entry.folderId : 'anotacoes',
         kind: Object.hasOwn(KIND_INFO, entry.kind) ? entry.kind : 'text', text: String(entry.text || ''),
-        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], epigraph: String(entry.epigraph || '').slice(0, 240), epigraphEnd: Boolean(entry.epigraphEnd), favorite: Boolean(entry.favorite),
+        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], epigraph: String(entry.epigraph || '').slice(0, 3000), epilogue: String(entry.epilogue || '').slice(0, 10000), favorite: Boolean(entry.favorite),
         createdAt: entry.createdAt || new Date().toISOString(), updatedAt: entry.updatedAt || entry.createdAt || new Date().toISOString(),
         file: entry.file && typeof entry.file === 'object' ? { path: String(entry.file.path || ''), name: String(entry.file.name || 'arquivo'), size: Number(entry.file.size) || 0, type: String(entry.file.type || 'application/octet-stream') } : null,
         files: Array.isArray(entry.files) ? entry.files.filter(file => file && file.path).map(file => ({ path: String(file.path), name: String(file.name || 'arquivo'), relativePath: String(file.relativePath || file.name || 'arquivo'), size: Number(file.size) || 0, type: String(file.type || 'application/octet-stream') })) : []
@@ -459,7 +459,8 @@
     byId('entryTitle').value = entry?.title || '';
     byId('entryTags').value = entry?.tags?.join(', ') || '';
     byId('entryContent').value = entry?.text || '';
-    byId('entryEpigraph').value = entry?.epigraph || ''; byId('entryEpigraphPos').value = entry?.epigraphEnd ? 'end' : 'top';
+    byId('entryEpigraph').value = entry?.epigraph || '';
+    byId('entryEpilogue').value = entry?.epilogue || '';
     byId('textImportFile').value = '';
     const suggestedKind = activeFolder === 'poemas' ? 'poem' : activeFolder === 'ideias' ? 'idea' : activeFolder === 'projetos' ? 'project' : activeFolder === 'arquivos' ? 'file' : 'text';
     const kind = entry?.kind || preferredKind || suggestedKind;
@@ -585,7 +586,7 @@
       id: entryId, title,
       folderId: isUpload && byId('entryFolder').value === 'arquivos' ? 'arquivos' : byId('entryFolder').value,
       kind, text: isUpload ? '' : byId('entryContent').value,
-      tags: parseTags(byId('entryTags').value), epigraph: isUpload ? '' : byId('entryEpigraph').value.trim(), epigraphEnd: !isUpload && byId('entryEpigraphPos').value === 'end', favorite: previous?.favorite || false,
+      tags: parseTags(byId('entryTags').value), epigraph: isUpload ? '' : byId('entryEpigraph').value.trim().slice(0, 3000), epilogue: isUpload ? '' : byId('entryEpilogue').value.trim().slice(0, 10000), favorite: previous?.favorite || false,
       createdAt: previous?.createdAt || now, updatedAt: now, file: fileMeta, files: filesMeta
     };
     const replacedPaths = [previous?.file?.path, ...(previous?.files || []).map(file => file.path)].filter(Boolean).filter(path => !uploadedPaths.includes(path));
@@ -643,9 +644,10 @@
     const ids = filteredEntries().map(item => item.id), at = ids.indexOf(entry.id);
     byId('detailModal').classList.toggle('is-poem', entry.kind === 'poem');
     byId('detailModal').dataset.kind = entry.kind;
-    byId('detailEpigraphTop').textContent = byId('detailEpigraphEnd').textContent = entry.epigraph || '';
-    byId('detailEpigraphTop').hidden = !entry.epigraph || entry.epigraphEnd;
-    byId('detailEpigraphEnd').hidden = !entry.epigraph || !entry.epigraphEnd;
+    byId('detailEpigraphTop').textContent = entry.epigraph || '';
+    byId('detailEpigraphEnd').textContent = entry.epilogue || '';
+    byId('detailEpigraphTop').hidden = !entry.epigraph;
+    byId('detailEpigraphEnd').hidden = !entry.epilogue;
     applyReadSize(readSize());
     byId('copyEntry').hidden = entry.kind === 'file' || entry.kind === 'folder';
     byId('detailPos').textContent = at >= 0 ? `${at + 1} de ${ids.length}` : '';
