@@ -684,31 +684,36 @@ html{scrollbar-color:#4a3330 #15110f}
 .brand-mark{display:flex;align-items:center;justify-content:center;white-space:nowrap}
 
 @media(max-width:520px){
-  /* topo: a busca estava dentro de um bloco sem quebra de linha e vazava da tela */
+  /* Topo em duas linhas: navegação e conta em cima, busca embaixo. */
+  .topbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 10px;height:auto;padding:10px 0}
   .topbar-right{display:contents}
-  .auth-top-button{margin-left:auto}
-  .search-box{order:3;flex:1 0 100%;width:100%;min-width:0}
+  .breadcrumbs{min-width:0;overflow:hidden;white-space:nowrap}
+  .breadcrumbs strong{overflow:hidden;text-overflow:ellipsis}
+  .auth-top-button{grid-column:3;grid-row:1;margin:0}
+  .search-box{grid-column:1/-1;grid-row:2;order:initial;flex:none;width:100%;min-width:0;height:40px;justify-content:flex-start;border-bottom:1px solid #59443d;outline-offset:1px}
+  .search-box input{position:static;display:block;width:auto;height:auto;padding:0;border:0;background:transparent}
+  .search-box kbd{display:none}
+  .avatar{display:none}
 
   /* atalhos: colunas alinhadas, sem recuos diferentes */
   .quick-actions-heading{flex-direction:column;align-items:flex-start;gap:2px}
   .quick-action,.quick-action:first-child{padding:8px 4px 8px 0}
   .quick-action:nth-child(even){padding-left:14px;border-left:1px solid var(--line-soft)}
 
-  /* indicadores: três colunas lado a lado */
-  .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
-  .stat-card,.stat-card:first-child,.stat-card:last-child,.stat-card:nth-child(2){display:block;grid-column:auto}
-  .stat-number{display:block;margin-bottom:4px;font-size:30px}
-  .stat-label{display:block;font-size:13px;line-height:1.3}
-  .stat-card:nth-child(2) .stat-foot{display:none}
+  /* indicadores em duas colunas; o último ocupa a largura toda */
+  .stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:16px 0 21px}
+  .stat-card,.stat-card:first-child,.stat-card:last-child,.stat-card:nth-child(2){display:block;min-width:0;grid-column:auto;padding:12px 8px;border-top:1px solid var(--line-soft);border-right:0}
+  .stat-card:last-child{grid-column:1/-1}
+  .stat-number{display:block;margin-bottom:2px;font-size:30px}
+  .stat-label{display:block;font-size:13px;line-height:1.35}
+  .stat-foot{display:block;font-size:11px;line-height:1.45}
 
-  /* leitura: linha 1 = posição + fechar; linha 2 = ferramentas */
-  .detail-tools{display:contents}
-  .detail-barrow{flex-wrap:wrap;gap:4px;padding:8px 12px 10px 19px}
-  .detail-pos{order:1;flex:0 0 calc(100% - 48px)}
-  .detail-barrow .detail-tools .bar-close{order:2;margin-left:0}
-  .detail-barrow .detail-tools>:not(.bar-close){order:3}
-  .detail-barrow .detail-tools .icon-button{min-width:34px;min-height:38px;padding:0 8px;font-size:12px}
-  .detail-barrow .detail-tools .bar-close{min-width:40px;min-height:40px;padding:0;font-size:24px}
+  /* Ferramentas de leitura ficam numa faixa rolável, sem quebrar os botões. */
+  .detail-barrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:8px 12px 10px}
+  .detail-pos{grid-column:1;grid-row:1;min-width:0}
+  .detail-tools{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:5px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 5px;scrollbar-width:thin}
+  .detail-tools .icon-button{flex:0 0 auto;min-width:38px;min-height:40px;padding:0 9px;font-size:12px}
+  .detail-tools .bar-close{margin-left:auto;min-width:40px;min-height:40px;padding:0;font-size:24px}
 }
 @media(max-width:370px){.quick-action:nth-child(even){padding-left:0;border-left:0}}
 @media(pointer:coarse){.auth-top-button{min-height:40px!important}}
