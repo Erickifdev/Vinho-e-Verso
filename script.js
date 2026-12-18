@@ -303,7 +303,7 @@
     const folder = findFolder(activeFolder);
     const title = activeFolder === 'all' ? 'Tudo' : activeFolder === 'favorites' ? 'Favoritos' : folder?.name || 'Tudo';
     const descriptions = {
-      all: 'Poemas, ideias, projetos e arquivos — cada coisa no seu lugar.',
+      all: 'Um arquivo pessoal para seus poemas, textos, ideias e projetos.',
       poemas: 'Seus versos, rascunhos e poemas completos.', ideias: 'Pensamentos soltos que merecem ser guardados.',
       projetos: 'Planos, trabalhos e coisas que você está criando.', anotacoes: 'Textos e notas que você quer encontrar depois.',
       arquivos: 'Seus arquivos pessoais, organizados em um só lugar.', favorites: 'Acesso rápido às coisas que você mais gosta.'
@@ -335,13 +335,20 @@
       byId('showcaseCountLabel').textContent = count === 1 ? (showcase.count === 'file' ? 'item salvo' : 'item guardado') : (showcase.count === 'file' ? 'itens salvos' : 'itens guardados');
     }
     byId('statsGrid').hidden = poemsView || showCategory;
+    byId('quickActions').hidden = activeFolder !== 'all';
     byId('filterRow').hidden = poemsView;
     $$('.content-tab').forEach(button => {
       const selected = button.dataset.viewfolder === activeFolder;
       button.classList.toggle('active', selected);
       button.setAttribute('aria-current', selected ? 'page' : 'false');
     });
-    byId('pageTitle').innerHTML = `${escapeHTML(title === 'Tudo' ? 'Tudo que é seu' : title)}<span class="title-dot">.</span>`;
+    const sectionEyebrows = {
+      all: 'CADERNO PESSOAL · POEMAS · ACERVO', poemas: 'CADERNO DE POESIA · VERSOS E RASCUNHOS',
+      anotacoes: 'CADERNO PESSOAL · TEXTOS', ideias: 'MURAL PESSOAL · IDEIAS',
+      projetos: 'OFICINA PESSOAL · PROJETOS', arquivos: 'ARQUIVO PESSOAL · DOCUMENTOS', favorites: 'SELEÇÃO PESSOAL · FAVORITOS'
+    };
+    byId('welcomeEyebrow').textContent = sectionEyebrows[activeFolder] || 'COLEÇÃO PESSOAL';
+    byId('pageTitle').innerHTML = `${escapeHTML(title === 'Tudo' ? 'Palavras que ficam' : title)}<span class="title-dot">.</span>`;
     byId('pageDescription').textContent = descriptions[activeFolder] || `Tudo que você guardou em ${title}.`;
     byId('sectionEyebrow').textContent = activeFolder === 'all' ? 'SUA BIBLIOTECA' : 'COLEÇÃO';
     byId('sectionTitle').textContent = activeFolder === 'all' ? 'Adicionados recentemente' : activeFolder === 'favorites' ? 'Seus destaques' : `Dentro de ${title}`;
@@ -374,10 +381,20 @@
     const entries = filteredEntries();
     const grid = byId('entryGrid');
     const query = byId('searchInput').value.trim();
+    byId('quickActions').hidden = activeFolder !== 'all' || Boolean(query);
     if (!entries.length) {
-      const header = query ? 'Nada encontrado por aqui.' : activeFolder === 'favorites' ? 'Seus favoritos aparecem aqui.' : 'Esse espaço está esperando por você.';
-      const copy = query ? 'Tente buscar por outra palavra ou etiqueta.' : 'Guarde um poema, uma ideia, um projeto ou qualquer coisa que queira encontrar depois.';
-      grid.innerHTML = `<div class="empty-state"><span class="empty-state-icon">${query ? '⌕' : '✦'}</span><h3>${header}</h3><p>${copy}</p>${!query && activeFolder !== 'favorites' ? '<button class="primary-button" id="emptyAdd">＋ Guardar algo</button>' : ''}</div>`;
+      const emptyCopy = {
+        poemas: ['Seus versos começam aqui.', 'Escreva um poema ou importe um arquivo .txt ou .md.', 'Escrever poema', '✎'],
+        anotacoes: ['Seu caderno está em branco.', 'Guarde um texto ou uma anotação para encontrar depois.', 'Escrever texto', '▤'],
+        ideias: ['Uma ideia pode começar agora.', 'Anote uma inspiração antes que ela escape.', 'Anotar ideia', '✧'],
+        projetos: ['Sua próxima criação começa aqui.', 'Organize planos, referências e materiais do projeto.', 'Criar projeto', '◈'],
+        arquivos: ['Seu arquivo pessoal está vazio.', 'Envie um PDF, documento ou pasta de trabalho.', 'Enviar arquivo', '▧']
+      }[activeFolder];
+      const header = query ? 'Nada encontrado por aqui.' : activeFolder === 'favorites' ? 'Seus favoritos aparecem aqui.' : emptyCopy?.[0] || (findFolder(activeFolder) ? `A coleção ${findFolder(activeFolder).name} está vazia.` : 'Seu espaço está esperando por você.');
+      const copy = query ? 'Tente buscar por outro nome, conteúdo ou etiqueta.' : activeFolder === 'favorites' ? 'Toque no coração de um item para guardá-lo aqui.' : emptyCopy?.[1] || 'Guarde algo aqui para manter tudo organizado.';
+      const action = emptyCopy?.[2] || 'Guardar algo';
+      const icon = query ? '⌕' : activeFolder === 'favorites' ? '♡' : emptyCopy?.[3] || '✦';
+      grid.innerHTML = `<div class="empty-state"><span class="empty-state-icon">${icon}</span><h3>${header}</h3><p>${copy}</p>${!query && activeFolder !== 'favorites' ? `<button class="primary-button" id="emptyAdd">＋ ${action}</button>` : ''}</div>`;
       $('#emptyAdd', grid)?.addEventListener('click', () => openEntryModal());
       return;
     }
@@ -421,7 +438,7 @@
     byId('entryFolder').innerHTML = data.folders.map(folder => `<option value="${escapeHTML(folder.id)}" ${folder.id === selectedId ? 'selected' : ''}>${escapeHTML(folder.name)}</option>`).join('');
   }
 
-  function openEntryModal(entry = null) {
+  function openEntryModal(entry = null, preferredKind = null) {
     byId('entryForm').reset();
     byId('entryId').value = entry?.id || '';
     byId('entryModalTitle').innerHTML = entry ? 'Editar item<span class="title-dot">.</span>' : 'Um espaço para isso<span class="title-dot">.</span>';
@@ -429,8 +446,11 @@
     byId('entryTags').value = entry?.tags?.join(', ') || '';
     byId('entryContent').value = entry?.text || '';
     byId('textImportFile').value = '';
-    byId('entryKind').value = entry?.kind || (activeFolder === 'poemas' ? 'poem' : activeFolder === 'ideias' ? 'idea' : activeFolder === 'projetos' ? 'project' : activeFolder === 'arquivos' ? 'file' : 'text');
-    fillFolderOptions(entry?.folderId || (findFolder(activeFolder) ? activeFolder : 'anotacoes'));
+    const suggestedKind = activeFolder === 'poemas' ? 'poem' : activeFolder === 'ideias' ? 'idea' : activeFolder === 'projetos' ? 'project' : activeFolder === 'arquivos' ? 'file' : 'text';
+    const kind = entry?.kind || preferredKind || suggestedKind;
+    const kindFolder = { poem: 'poemas', idea: 'ideias', project: 'projetos', file: 'arquivos', folder: 'arquivos' }[kind];
+    byId('entryKind').value = kind;
+    fillFolderOptions(entry?.folderId || (kindFolder && findFolder(kindFolder) ? kindFolder : findFolder(activeFolder) ? activeFolder : 'anotacoes'));
     byId('entryFile').value = '';
     byId('entryFolderFiles').value = '';
     updateKindFields(Boolean((entry?.kind === 'file' && entry.file) || (entry?.kind === 'folder' && entry.files?.length)));
@@ -678,6 +698,7 @@
   document.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); byId('searchInput').focus(); } if (event.key === 'Escape') closeSidebar(); });
   byId('menuToggle').addEventListener('click', () => byId('sidebar').classList.toggle('open'));
   byId('newEntry').addEventListener('click', () => openEntryModal());
+  $$('[data-create-kind]').forEach(button => button.addEventListener('click', () => openEntryModal(null, button.dataset.createKind)));
   byId('addFolder').addEventListener('click', openFolderModal);
   byId('entryKind').addEventListener('change', () => {
     const kind = byId('entryKind').value;
