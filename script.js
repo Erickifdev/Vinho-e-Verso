@@ -46,6 +46,7 @@
   let activeEntryId = null;
   let draftBookChapters = [];
   let activeDraftChapter = 0;
+  let studioPenEnabled = false;
   let pendingBackup = null;
   let toastTimer;
 
@@ -66,7 +67,7 @@
       normalized.entries = raw.entries.filter(entry => entry && entry.id).map(entry => ({
         id: String(entry.id), title: String(entry.title || 'Sem título'), folderId: normalized.folders.some(folder => folder.id === entry.folderId) ? entry.folderId : 'anotacoes',
         kind: Object.hasOwn(KIND_INFO, entry.kind) ? entry.kind : 'text', text: String(entry.text || ''),
-        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], epigraph: String(entry.epigraph || '').slice(0, 240), epigraphEnd: Boolean(entry.epigraphEnd), chapters: Array.isArray(entry.chapters) ? entry.chapters.map((chapter, index) => ({ id: String(chapter.id || `chapter-${index + 1}`), title: String(chapter.title || `Capítulo ${index + 1}`).slice(0, 120), text: String(chapter.text || '') })).slice(0, 200) : [], favorite: Boolean(entry.favorite),
+        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], epigraph: String(entry.epigraph || '').slice(0, 240), epigraphEnd: Boolean(entry.epigraphEnd), chapters: Array.isArray(entry.chapters) ? entry.chapters.map((chapter, index) => ({ id: String(chapter.id || `chapter-${index + 1}`), title: String(chapter.title || `Capítulo ${index + 1}`).slice(0, 120), subtitle: String(chapter.subtitle || '').slice(0, 240), text: String(chapter.text || '') })).slice(0, 200) : [], favorite: Boolean(entry.favorite),
         createdAt: entry.createdAt || new Date().toISOString(), updatedAt: entry.updatedAt || entry.createdAt || new Date().toISOString(),
         file: entry.file && typeof entry.file === 'object' ? { path: String(entry.file.path || ''), name: String(entry.file.name || 'arquivo'), size: Number(entry.file.size) || 0, type: String(entry.file.type || 'application/octet-stream') } : null,
         files: Array.isArray(entry.files) ? entry.files.filter(file => file && file.path).map(file => ({ path: String(file.path), name: String(file.name || 'arquivo'), relativePath: String(file.relativePath || file.name || 'arquivo'), size: Number(file.size) || 0, type: String(file.type || 'application/octet-stream') })) : []
@@ -510,11 +511,12 @@
     if (byId('bookWriterSummary')) byId('bookWriterSummary').textContent = `${count} ${count === 1 ? 'capítulo' : 'capítulos'} no livro`;
   }
   function readBookChapters() {
-    return draftBookChapters.map((chapter, index) => ({ id: chapter.id || uid(), title: chapter.title.trim() || `Capítulo ${index + 1}`, text: chapter.text || '' }));
+    return draftBookChapters.map((chapter, index) => ({ id: chapter.id || uid(), title: chapter.title.trim() || `Capítulo ${index + 1}`, subtitle: (chapter.subtitle || '').trim(), text: chapter.text || '' }));
   }
   function saveStudioChapter() {
     if (!draftBookChapters.length) return;
     draftBookChapters[activeDraftChapter].title = byId('studioChapterTitle').value;
+    draftBookChapters[activeDraftChapter].subtitle = byId('studioChapterSubtitle').value;
     draftBookChapters[activeDraftChapter].text = byId('studioChapterText').value;
   }
   function renderStudioChapters() {
@@ -524,7 +526,10 @@
     $$('[data-studio-chapter]', byId('studioChapterList')).forEach(button => button.addEventListener('click', () => { saveStudioChapter(); activeDraftChapter = Number(button.dataset.studioChapter); renderStudioChapters(); }));
     const current = draftBookChapters[activeDraftChapter];
     byId('studioChapterTitle').value = current.title;
+    byId('studioChapterSubtitle').value = current.subtitle || '';
     byId('studioChapterText').value = current.text;
+    byId('studioChapterText').classList.toggle('ink-script', studioPenEnabled);
+    byId('studioPenToggle').setAttribute('aria-pressed', String(studioPenEnabled));
     byId('studioChapterPosition').textContent = `Capítulo ${activeDraftChapter + 1} de ${draftBookChapters.length}`;
     byId('studioRemoveChapter').disabled = draftBookChapters.length <= 1;
     updateStudioWordCount();
@@ -660,7 +665,7 @@
     byId('detailContent').textContent = shownText;
     byId('detailContent').classList.toggle('has-dropcap', entry.kind === 'poem' && /^["“‘'«(]?\p{L}/u.test(shownText));
     byId('detailContent').classList.toggle('poem-detail', entry.kind === 'poem');
-    if (entry.kind === 'book') renderBookReader(entry.chapters || []);
+    if (entry.kind === 'book') renderBookReader(entry);
     byId('detailFile').hidden = entry.kind !== 'file' && entry.kind !== 'folder';
     byId('detailFile').innerHTML = entry.kind === 'folder'
       ? `<strong>${entry.files.length} arquivos nesta pasta</strong><ul class="stored-file-list">${entry.files.map(file => `<li><span>${escapeHTML(file.relativePath)} <small>${formatSize(file.size)}</small></span></li>`).join('')}</ul>`
@@ -670,9 +675,11 @@
     openModal(byId('detailModal')); byId('detailModal').scrollTop = 0;
   }
 
-  function renderBookReader(chapters) {
-    const reader = byId('bookReader');
-    reader.innerHTML = `<nav class="book-toc" aria-label="Capítulos do livro"><strong>Neste livro</strong>${chapters.map((chapter, index) => `<a href="#book-chapter-${index + 1}">${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}</a>`).join('')}</nav><div class="book-chapters">${chapters.map((chapter, index) => `<section class="book-reader-chapter" id="book-chapter-${index + 1}"><span class="chapter-number">CAPÍTULO ${String(index + 1).padStart(2, '0')}</span><h3>${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}</h3><div class="chapter-text">${escapeHTML(chapter.text || '')}</div></section>`).join('')}</div>`;
+  function renderBookReader(entry) {
+    const reader = byId('bookReader'), chapters = entry.chapters || [], folder = findFolder(entry.folderId);
+    const shelf = data.entries.filter(item => item.kind === 'book' && item.folderId === entry.folderId);
+    reader.innerHTML = `<div class="book-reader-layout"><main class="book-reader-main"><section class="book-cover" aria-label="Capa do livro"><span class="book-cover-mark" aria-hidden="true">V<span>&amp;</span>V</span><span class="book-cover-collection">${escapeHTML(folder?.name || 'Minha biblioteca')}</span><h3>${escapeHTML(entry.title)}</h3><span class="book-cover-rule" aria-hidden="true"></span><p>${chapters.length} ${chapters.length === 1 ? 'capítulo' : 'capítulos'}</p></section><nav class="book-toc" aria-label="Capítulos do livro"><strong>Neste livro</strong>${chapters.map((chapter, index) => `<a href="#book-chapter-${index + 1}">${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}</a>`).join('')}</nav><div class="book-chapters">${chapters.map((chapter, index) => `<section class="book-reader-chapter" id="book-chapter-${index + 1}"><span class="chapter-number">CAPÍTULO ${String(index + 1).padStart(2, '0')}</span><h3>${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}</h3>${chapter.subtitle ? `<p class="chapter-subtitle">${escapeHTML(chapter.subtitle)}</p>` : ''}<div class="chapter-text ${studioPenEnabled ? 'ink-script' : ''}">${escapeHTML(chapter.text || '')}</div></section>`).join('')}</div></main><aside class="book-shelf" aria-label="Livros desta coleção"><span class="book-shelf-kicker">NA MESMA ESTANTE</span><h3>${escapeHTML(folder?.name || 'Coleção')}</h3>${shelf.map(item => `<button type="button" class="shelf-book ${item.id === entry.id ? 'active' : ''}" data-shelf-book="${escapeHTML(item.id)}"><span class="shelf-book-mark" aria-hidden="true">V&amp;V</span><span><strong>${escapeHTML(item.title)}</strong><small>${(item.chapters || []).length} ${(item.chapters || []).length === 1 ? 'capítulo' : 'capítulos'}</small></span></button>`).join('')}</aside></div>`;
+    $$('[data-shelf-book]', reader).forEach(button => button.addEventListener('click', () => openEntry(button.dataset.shelfBook)));
   }
 
   const READ_KEY = 'vv.leitura';
@@ -691,6 +698,8 @@
     const ids = filteredEntries().map(item => item.id), at = ids.indexOf(entry.id);
     byId('detailModal').classList.toggle('is-poem', entry.kind === 'poem');
     byId('detailModal').dataset.kind = entry.kind;
+    byId('detailModal').classList.toggle('ink-script', studioPenEnabled);
+    byId('penToggle').setAttribute('aria-pressed', String(studioPenEnabled));
     byId('detailEpigraphTop').textContent = byId('detailEpigraphEnd').textContent = entry.epigraph || '';
     byId('detailEpigraphTop').hidden = !entry.epigraph || entry.epigraphEnd;
     byId('detailEpigraphEnd').hidden = !entry.epigraph || !entry.epigraphEnd;
@@ -913,7 +922,10 @@
   byId('studioAddChapter').addEventListener('click', () => { saveStudioChapter(); draftBookChapters.push({ id: uid(), title: `Capítulo ${draftBookChapters.length + 1}`, text: '' }); activeDraftChapter = draftBookChapters.length - 1; renderStudioChapters(); byId('studioChapterTitle').focus(); });
   byId('studioRemoveChapter').addEventListener('click', () => { if (draftBookChapters.length <= 1) return; draftBookChapters.splice(activeDraftChapter, 1); activeDraftChapter = Math.max(0, activeDraftChapter - 1); renderStudioChapters(); updateBookWriterSummary(); });
   byId('studioChapterTitle').addEventListener('input', () => { draftBookChapters[activeDraftChapter].title = byId('studioChapterTitle').value; const button = $(`[data-studio-chapter="${activeDraftChapter}"]`, byId('studioChapterList')); if (button) button.querySelector('strong').textContent = byId('studioChapterTitle').value.trim() || `Capítulo ${activeDraftChapter + 1}`; });
+  byId('studioChapterSubtitle').addEventListener('input', () => { draftBookChapters[activeDraftChapter].subtitle = byId('studioChapterSubtitle').value; });
   byId('studioChapterText').addEventListener('input', () => { draftBookChapters[activeDraftChapter].text = byId('studioChapterText').value; updateStudioWordCount(); });
+  byId('studioPenToggle').addEventListener('click', () => { studioPenEnabled = !studioPenEnabled; byId('studioChapterText').classList.toggle('ink-script', studioPenEnabled); byId('studioPenToggle').setAttribute('aria-pressed', String(studioPenEnabled)); });
+  byId('penToggle').addEventListener('click', () => { studioPenEnabled = !studioPenEnabled; byId('detailModal').classList.toggle('ink-script', studioPenEnabled); byId('penToggle').setAttribute('aria-pressed', String(studioPenEnabled)); $$('.chapter-text', byId('bookReader')).forEach(text => text.classList.toggle('ink-script', studioPenEnabled)); });
   if (!('webkitdirectory' in document.createElement('input'))) {
     byId('entryKind').querySelector('option[value="folder"]').disabled = true;
     byId('folderPickerFallback').hidden = false;
