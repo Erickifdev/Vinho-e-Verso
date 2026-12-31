@@ -10,7 +10,7 @@
   ];
   const KIND_INFO = {
     text: { label: 'Texto', icon: '▤' }, poem: { label: 'Poema', icon: '✎' },
-    idea: { label: 'Ideia', icon: '✧' }, project: { label: 'Projeto', icon: '◈' }, file: { label: 'Arquivo', icon: '▧' }, folder: { label: 'Pasta de arquivos', icon: '▣' }
+    idea: { label: 'Ideia', icon: '✧' }, project: { label: 'Projeto', icon: '◈' }, book: { label: 'Livro', icon: '▤' }, file: { label: 'Arquivo', icon: '▧' }, folder: { label: 'Pasta de arquivos', icon: '▣' }
   };
   const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
@@ -64,7 +64,7 @@
       normalized.entries = raw.entries.filter(entry => entry && entry.id).map(entry => ({
         id: String(entry.id), title: String(entry.title || 'Sem título'), folderId: normalized.folders.some(folder => folder.id === entry.folderId) ? entry.folderId : 'anotacoes',
         kind: Object.hasOwn(KIND_INFO, entry.kind) ? entry.kind : 'text', text: String(entry.text || ''),
-        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], epigraph: String(entry.epigraph || '').slice(0, 240), epigraphEnd: Boolean(entry.epigraphEnd), favorite: Boolean(entry.favorite),
+        tags: Array.isArray(entry.tags) ? entry.tags.map(String).slice(0, 20) : [], epigraph: String(entry.epigraph || '').slice(0, 240), epigraphEnd: Boolean(entry.epigraphEnd), chapters: Array.isArray(entry.chapters) ? entry.chapters.map((chapter, index) => ({ id: String(chapter.id || `chapter-${index + 1}`), title: String(chapter.title || `Capítulo ${index + 1}`).slice(0, 120), text: String(chapter.text || '') })).slice(0, 200) : [], favorite: Boolean(entry.favorite),
         createdAt: entry.createdAt || new Date().toISOString(), updatedAt: entry.updatedAt || entry.createdAt || new Date().toISOString(),
         file: entry.file && typeof entry.file === 'object' ? { path: String(entry.file.path || ''), name: String(entry.file.name || 'arquivo'), size: Number(entry.file.size) || 0, type: String(entry.file.type || 'application/octet-stream') } : null,
         files: Array.isArray(entry.files) ? entry.files.filter(file => file && file.path).map(file => ({ path: String(file.path), name: String(file.name || 'arquivo'), relativePath: String(file.relativePath || file.name || 'arquivo'), size: Number(file.size) || 0, type: String(file.type || 'application/octet-stream') })) : []
@@ -379,7 +379,8 @@
       const inCategory = !categoryKind || entry.kind === categoryKind || (activeFolder === 'arquivos' && entry.kind === 'folder');
       const inKind = activeKind === 'all' || (activeKind === 'file' ? entry.kind === 'file' || entry.kind === 'folder' : entry.kind !== 'file' && entry.kind !== 'folder');
       const folderNames = (entry.files || []).map(file => `${file.name} ${file.relativePath}`).join(' ');
-      const haystack = `${entry.title} ${entry.text} ${entry.tags.join(' ')} ${entry.file?.name || ''} ${folderNames}`.toLocaleLowerCase('pt-BR');
+      const chaptersText = (entry.chapters || []).map(chapter => `${chapter.title} ${chapter.text}`).join(' ');
+      const haystack = `${entry.title} ${entry.text} ${chaptersText} ${entry.tags.join(' ')} ${entry.file?.name || ''} ${folderNames}`.toLocaleLowerCase('pt-BR');
       return inFolder && inCategory && inKind && (!activeTag || entry.tags.includes(activeTag)) && (!activeFileType || fileCategory(entry) === activeFileType) && (!activeType || (activeType === 'file' ? entry.kind === 'file' || entry.kind === 'folder' : entry.kind === activeType)) && (!query || haystack.includes(query));
     });
     entries.sort((a, b) => sort === 'oldest' ? new Date(a.createdAt) - new Date(b.createdAt) : sort === 'az' ? a.title.localeCompare(b.title, 'pt-BR') : new Date(b.updatedAt) - new Date(a.updatedAt));
@@ -411,9 +412,9 @@
     grid.innerHTML = entries.map(entry => {
       const folder = findFolder(entry.folderId);
       const info = KIND_INFO[entry.kind] || KIND_INFO.text;
-      const excerpt = entry.kind === 'file' ? `<div class="entry-file-line"><span class="file-type">${fileBadge(entry)}</span><span>${escapeHTML(entry.file?.name || 'Arquivo anexado')} · ${formatSize(entry.file?.size || 0)}</span></div>` : entry.kind === 'folder' ? `<div class="entry-file-line"><span class="file-type">${fileBadge(entry)}</span><span>${entry.files.length} arquivos · ${escapeHTML(entry.files[0]?.relativePath || 'Pasta de trabalho')}</span></div>` : `<p class="entry-excerpt">${escapeHTML(entry.text || 'Sem conteúdo ainda.')}</p>`;
+      const excerpt = entry.kind === 'file' ? `<div class="entry-file-line"><span class="file-type">${fileBadge(entry)}</span><span>${escapeHTML(entry.file?.name || 'Arquivo anexado')} · ${formatSize(entry.file?.size || 0)}</span></div>` : entry.kind === 'folder' ? `<div class="entry-file-line"><span class="file-type">${fileBadge(entry)}</span><span>${entry.files.length} arquivos · ${escapeHTML(entry.files[0]?.relativePath || 'Pasta de trabalho')}</span></div>` : entry.kind === 'book' ? `<p class="entry-excerpt book-excerpt">${(entry.chapters?.length || 0)} ${entry.chapters?.length === 1 ? 'capítulo' : 'capítulos'}${entry.chapters?.length ? ` · ${escapeHTML(entry.chapters[0].title)}` : ' · ainda sem capítulos'}</p>` : `<p class="entry-excerpt">${escapeHTML(entry.text || 'Sem conteúdo ainda.')}</p>`;
       const tags = entry.tags.length ? `<div class="entry-tags">${entry.tags.slice(0, 3).map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('')}</div>` : '';
-      const cardClass = { poem: 'poem-card', text: 'text-card', idea: 'idea-card', project: 'project-card', file: 'file-card', folder: 'file-card folder-card' }[entry.kind] || 'text-card';
+      const cardClass = { poem: 'poem-card', text: 'text-card', idea: 'idea-card', project: 'project-card', book: 'book-card', file: 'file-card', folder: 'file-card folder-card' }[entry.kind] || 'text-card';
       return `<article class="entry-card ${cardClass}" data-open-entry="${escapeHTML(entry.id)}" tabindex="0"><div class="entry-card-top"><div class="entry-type" data-kind="${escapeHTML(entry.kind)}"><span class="entry-type-icon">${info.icon}</span>${info.label}${Date.now() - new Date(entry.createdAt).getTime() < 864e5 ? '<span class="new-badge">Novo</span>' : ''}</div><button class="favorite-button ${entry.favorite ? 'active' : ''}" data-favorite="${escapeHTML(entry.id)}" aria-label="${entry.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" title="Favorito">${entry.favorite ? '♥' : '♡'}</button></div><h3>${escapeHTML(entry.title)}</h3>${entry.epigraph && !entry.epigraphEnd ? `<p class="entry-epigraph">${escapeHTML(entry.epigraph)}</p>` : ''}${excerpt}${tags}<div class="entry-card-foot"><span class="entry-folder-label">em ${escapeHTML(folder?.name || 'Anotações')}</span><span>${entryDate(entry)}</span></div></article>`;
     }).join('');
     $$('[data-open-entry]', grid).forEach(card => {
@@ -463,12 +464,13 @@
     byId('textImportFile').value = '';
     const suggestedKind = activeFolder === 'poemas' ? 'poem' : activeFolder === 'ideias' ? 'idea' : activeFolder === 'projetos' ? 'project' : activeFolder === 'arquivos' ? 'file' : 'text';
     const kind = entry?.kind || preferredKind || suggestedKind;
-    const kindFolder = { poem: 'poemas', idea: 'ideias', project: 'projetos', file: 'arquivos', folder: 'arquivos' }[kind];
+    const kindFolder = { poem: 'poemas', book: 'anotacoes', idea: 'ideias', project: 'projetos', file: 'arquivos', folder: 'arquivos' }[kind];
     byId('entryKind').value = kind;
     fillFolderOptions(entry?.folderId || (kindFolder && findFolder(kindFolder) ? kindFolder : findFolder(activeFolder) ? activeFolder : 'anotacoes'));
     byId('entryFile').value = '';
     byId('entryFolderFiles').value = '';
     updateKindFields(Boolean((entry?.kind === 'file' && entry.file) || (entry?.kind === 'folder' && entry.files?.length)));
+    renderBookChapters(entry?.chapters || []);
     if (entry?.file) byId('fileHelp').textContent = `Anexado: ${entry.file.name}. Selecione outro para substituir.`;
     if (entry?.files?.length) byId('fileHelp').textContent = `Pasta atual com ${entry.files.length} arquivos. Selecione outra pasta para substituir.`;
     updateEditorCount(); openModal(byId('entryModal')); setTimeout(() => byId('entryTitle').focus(), 40);
@@ -478,8 +480,10 @@
     const kind = byId('entryKind').value;
     const isFile = kind === 'file';
     const isFolder = kind === 'folder';
+    const isBook = kind === 'book';
     const isPoem = byId('entryKind').value === 'poem';
-    byId('textContentField').hidden = isFile || isFolder;
+    byId('textContentField').hidden = isFile || isFolder || isBook;
+    byId('bookContentField').hidden = !isBook;
     byId('fileContentField').hidden = !isFile && !isFolder;
     byId('singleFileField').hidden = !isFile;
     byId('folderFilesField').hidden = !isFolder;
@@ -495,6 +499,19 @@
     if (isFile && !hasExistingFile) byId('fileHelp').textContent = 'Arquivos ficam privados na sua conta. Limite: 50 MB por arquivo.';
     if (!isFile) byId('entryFile').required = false;
     if (!isFolder) byId('entryFolderFiles').required = false;
+  }
+
+  function renderBookChapters(chapters = []) {
+    const list = byId('bookChapterEditor');
+    const items = chapters.length ? chapters : [{ id: uid(), title: 'Capítulo 1', text: '' }];
+    list.innerHTML = items.map((chapter, index) => `<section class="book-chapter-editor" data-chapter-row><div class="book-chapter-heading"><strong>Capítulo ${index + 1}</strong><button type="button" class="text-danger" data-remove-chapter aria-label="Remover capítulo ${index + 1}" ${items.length === 1 ? 'disabled' : ''}>Remover</button></div><label>Título do capítulo<input data-chapter-title maxlength="120" value="${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}" placeholder="Ex.: A chegada"></label><label>Texto do capítulo<textarea data-chapter-text rows="8" maxlength="100000" placeholder="Escreva este capítulo...">${escapeHTML(chapter.text || '')}</textarea></label></section>`).join('');
+    $$('[data-remove-chapter]', list).forEach(button => button.addEventListener('click', () => { if ($$('[data-chapter-row]', list).length > 1) { button.closest('[data-chapter-row]').remove(); renumberBookChapters(); } }));
+  }
+  function renumberBookChapters() {
+    $$('[data-chapter-row]', byId('bookChapterEditor')).forEach((row, index, rows) => { row.querySelector('.book-chapter-heading strong').textContent = `Capítulo ${index + 1}`; const remove = row.querySelector('[data-remove-chapter]'); remove.disabled = rows.length === 1; remove.setAttribute('aria-label', `Remover capítulo ${index + 1}`); });
+  }
+  function readBookChapters() {
+    return $$('[data-chapter-row]', byId('bookChapterEditor')).map((row, index) => ({ id: uid(), title: row.querySelector('[data-chapter-title]').value.trim() || `Capítulo ${index + 1}`, text: row.querySelector('[data-chapter-text]').value })).filter(chapter => chapter.text.trim() || chapter.title.trim());
   }
 
   function parseTags(value) { return [...new Set(value.split(',').map(tag => tag.trim()).filter(Boolean))].slice(0, 20); }
@@ -523,6 +540,8 @@
     const previous = id ? findEntry(id) : null;
     const title = byId('entryTitle').value.trim();
     const kind = byId('entryKind').value;
+    const chapters = kind === 'book' ? readBookChapters() : [];
+    if (kind === 'book' && !chapters.length) { showToast('Adicione pelo menos um capítulo ao livro.'); return; }
     const selectedFile = byId('entryFile').files?.[0] || null;
     const selectedFolderFiles = [...(byId('entryFolderFiles').files || [])];
     const isUpload = kind === 'file' || kind === 'folder';
@@ -584,7 +603,8 @@
     const entry = {
       id: entryId, title,
       folderId: isUpload && byId('entryFolder').value === 'arquivos' ? 'arquivos' : byId('entryFolder').value,
-      kind, text: isUpload ? '' : byId('entryContent').value,
+      kind, text: isUpload ? '' : kind === 'book' ? chapters.map(chapter => `${chapter.title}\n${chapter.text}`).join('\n\n') : byId('entryContent').value,
+      chapters,
       tags: parseTags(byId('entryTags').value), epigraph: isUpload ? '' : byId('entryEpigraph').value.trim(), epigraphEnd: !isUpload && byId('entryEpigraphPos').value === 'end', favorite: previous?.favorite || false,
       createdAt: previous?.createdAt || now, updatedAt: now, file: fileMeta, files: filesMeta
     };
@@ -614,10 +634,12 @@
     byId('detailTitle').textContent = entry.title; detailChrome(entry);
     byId('detailTags').innerHTML = entry.tags.map(tag => `<span class="tag">${escapeHTML(tag)}</span>`).join('');
     byId('detailContent').hidden = entry.kind === 'file' || entry.kind === 'folder';
+    byId('bookReader').hidden = entry.kind !== 'book';
     const shownText = entry.kind === 'poem' ? entry.text.replace(/^(?:[ \t]*\r?\n)+/, '') : entry.text;
     byId('detailContent').textContent = shownText;
     byId('detailContent').classList.toggle('has-dropcap', entry.kind === 'poem' && /^["“‘'«(]?\p{L}/u.test(shownText));
     byId('detailContent').classList.toggle('poem-detail', entry.kind === 'poem');
+    if (entry.kind === 'book') renderBookReader(entry.chapters || []);
     byId('detailFile').hidden = entry.kind !== 'file' && entry.kind !== 'folder';
     byId('detailFile').innerHTML = entry.kind === 'folder'
       ? `<strong>${entry.files.length} arquivos nesta pasta</strong><ul class="stored-file-list">${entry.files.map(file => `<li><span>${escapeHTML(file.relativePath)} <small>${formatSize(file.size)}</small></span></li>`).join('')}</ul>`
@@ -625,6 +647,11 @@
     byId('downloadEntry').hidden = entry.kind !== 'file' && entry.kind !== 'folder';
     byId('downloadEntry').innerHTML = entry.kind === 'folder' ? 'Baixar pasta (.zip) <span>↓</span>' : 'Baixar arquivo <span>↓</span>';
     openModal(byId('detailModal')); byId('detailModal').scrollTop = 0;
+  }
+
+  function renderBookReader(chapters) {
+    const reader = byId('bookReader');
+    reader.innerHTML = `<nav class="book-toc" aria-label="Capítulos do livro"><strong>Neste livro</strong>${chapters.map((chapter, index) => `<a href="#book-chapter-${index + 1}">${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}</a>`).join('')}</nav><div class="book-chapters">${chapters.map((chapter, index) => `<section class="book-reader-chapter" id="book-chapter-${index + 1}"><span class="chapter-number">CAPÍTULO ${String(index + 1).padStart(2, '0')}</span><h3>${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}</h3><div class="chapter-text">${escapeHTML(chapter.text || '')}</div></section>`).join('')}</div>`;
   }
 
   const READ_KEY = 'vv.leitura';
@@ -660,7 +687,7 @@
   }
 
   function typeSummary(folderId) {
-    const names = { poem: ['poema', 'poemas'], text: ['texto', 'textos'], idea: ['ideia', 'ideias'], project: ['projeto', 'projetos'], file: ['arquivo', 'arquivos'], folder: ['pasta', 'pastas'] };
+    const names = { poem: ['poema', 'poemas'], book: ['livro', 'livros'], text: ['texto', 'textos'], idea: ['ideia', 'ideias'], project: ['projeto', 'projetos'], file: ['arquivo', 'arquivos'], folder: ['pasta', 'pastas'] };
     const counts = {};
     data.entries.filter(entry => entry.folderId === folderId).forEach(entry => { counts[entry.kind] = (counts[entry.kind] || 0) + 1; });
     const parts = Object.entries(counts).map(([kind, n]) => `${n} ${names[kind]?.[n === 1 ? 0 : 1] || 'itens'}`);
@@ -676,7 +703,7 @@
     const countOf = key => scope.filter(entry => key === 'file' ? entry.kind === 'file' || entry.kind === 'folder' : entry.kind === key).length;
     if (activeType && !countOf(activeType)) activeType = '';
     const chip = (key, label, count) => `<button type="button" class="tag-chip ${activeType === key ? 'active' : ''}" data-type="${key}" aria-pressed="${activeType === key}">${label} <small>${count}</small></button>`;
-    row.innerHTML = `<span class="tag-row-label">Tipo</span>${chip('', 'Todos', scope.length)}${[['poem', 'Poemas'], ['text', 'Textos'], ['idea', 'Ideias'], ['project', 'Projetos'], ['file', 'Arquivos']].map(([key, label]) => countOf(key) ? chip(key, label, countOf(key)) : '').join('')}`;
+    row.innerHTML = `<span class="tag-row-label">Tipo</span>${chip('', 'Todos', scope.length)}${[['poem', 'Poemas'], ['book', 'Livros'], ['text', 'Textos'], ['idea', 'Ideias'], ['project', 'Projetos'], ['file', 'Arquivos']].map(([key, label]) => countOf(key) ? chip(key, label, countOf(key)) : '').join('')}`;
     $$('[data-type]', row).forEach(button => button.addEventListener('click', () => { activeType = button.dataset.type; renderEntries(); }));
   }
   function fileCategory(entry) {
@@ -853,6 +880,12 @@
     if (automaticFolder && findFolder(automaticFolder)) byId('entryFolder').value = automaticFolder;
     const editing = findEntry(byId('entryId').value);
     updateKindFields(Boolean((kind === 'file' && editing?.kind === 'file' && editing.file) || (kind === 'folder' && editing?.kind === 'folder' && editing.files?.length)));
+  });
+  byId('addBookChapter').addEventListener('click', () => {
+    const chapters = readBookChapters();
+    chapters.push({ id: uid(), title: `Capítulo ${chapters.length + 1}`, text: '' });
+    renderBookChapters(chapters);
+    byId('bookChapterEditor').lastElementChild?.querySelector('[data-chapter-title]')?.focus();
   });
   if (!('webkitdirectory' in document.createElement('input'))) {
     byId('entryKind').querySelector('option[value="folder"]').disabled = true;
