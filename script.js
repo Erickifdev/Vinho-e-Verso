@@ -44,6 +44,8 @@
   let activeFileType = '';
   let activeType = '';
   let activeEntryId = null;
+  let draftBookChapters = [];
+  let activeDraftChapter = 0;
   let pendingBackup = null;
   let toastTimer;
 
@@ -470,7 +472,9 @@
     byId('entryFile').value = '';
     byId('entryFolderFiles').value = '';
     updateKindFields(Boolean((entry?.kind === 'file' && entry.file) || (entry?.kind === 'folder' && entry.files?.length)));
-    renderBookChapters(entry?.chapters || []);
+    draftBookChapters = entry?.kind === 'book' && entry.chapters?.length ? entry.chapters.map(chapter => ({ ...chapter })) : [{ id: uid(), title: 'Capítulo 1', text: '' }];
+    activeDraftChapter = 0;
+    updateBookWriterSummary();
     if (entry?.file) byId('fileHelp').textContent = `Anexado: ${entry.file.name}. Selecione outro para substituir.`;
     if (entry?.files?.length) byId('fileHelp').textContent = `Pasta atual com ${entry.files.length} arquivos. Selecione outra pasta para substituir.`;
     updateEditorCount(); openModal(byId('entryModal')); setTimeout(() => byId('entryTitle').focus(), 40);
@@ -501,17 +505,34 @@
     if (!isFolder) byId('entryFolderFiles').required = false;
   }
 
-  function renderBookChapters(chapters = []) {
-    const list = byId('bookChapterEditor');
-    const items = chapters.length ? chapters : [{ id: uid(), title: 'Capítulo 1', text: '' }];
-    list.innerHTML = items.map((chapter, index) => `<section class="book-chapter-editor" data-chapter-row><div class="book-chapter-heading"><strong>Capítulo ${index + 1}</strong><button type="button" class="text-danger" data-remove-chapter aria-label="Remover capítulo ${index + 1}" ${items.length === 1 ? 'disabled' : ''}>Remover</button></div><label>Título do capítulo<input data-chapter-title maxlength="120" value="${escapeHTML(chapter.title || `Capítulo ${index + 1}`)}" placeholder="Ex.: A chegada"></label><label>Texto do capítulo<textarea data-chapter-text rows="8" maxlength="100000" placeholder="Escreva este capítulo...">${escapeHTML(chapter.text || '')}</textarea></label></section>`).join('');
-    $$('[data-remove-chapter]', list).forEach(button => button.addEventListener('click', () => { if ($$('[data-chapter-row]', list).length > 1) { button.closest('[data-chapter-row]').remove(); renumberBookChapters(); } }));
-  }
-  function renumberBookChapters() {
-    $$('[data-chapter-row]', byId('bookChapterEditor')).forEach((row, index, rows) => { row.querySelector('.book-chapter-heading strong').textContent = `Capítulo ${index + 1}`; const remove = row.querySelector('[data-remove-chapter]'); remove.disabled = rows.length === 1; remove.setAttribute('aria-label', `Remover capítulo ${index + 1}`); });
+  function updateBookWriterSummary() {
+    const count = draftBookChapters.length;
+    if (byId('bookWriterSummary')) byId('bookWriterSummary').textContent = `${count} ${count === 1 ? 'capítulo' : 'capítulos'} no livro`;
   }
   function readBookChapters() {
-    return $$('[data-chapter-row]', byId('bookChapterEditor')).map((row, index) => ({ id: uid(), title: row.querySelector('[data-chapter-title]').value.trim() || `Capítulo ${index + 1}`, text: row.querySelector('[data-chapter-text]').value })).filter(chapter => chapter.text.trim() || chapter.title.trim());
+    return draftBookChapters.map((chapter, index) => ({ id: chapter.id || uid(), title: chapter.title.trim() || `Capítulo ${index + 1}`, text: chapter.text || '' }));
+  }
+  function saveStudioChapter() {
+    if (!draftBookChapters.length) return;
+    draftBookChapters[activeDraftChapter].title = byId('studioChapterTitle').value;
+    draftBookChapters[activeDraftChapter].text = byId('studioChapterText').value;
+  }
+  function renderStudioChapters() {
+    if (!draftBookChapters.length) draftBookChapters = [{ id: uid(), title: 'Capítulo 1', text: '' }];
+    activeDraftChapter = Math.max(0, Math.min(activeDraftChapter, draftBookChapters.length - 1));
+    byId('studioChapterList').innerHTML = draftBookChapters.map((chapter, index) => `<button type="button" class="studio-chapter ${index === activeDraftChapter ? 'active' : ''}" data-studio-chapter="${index}"><span>${String(index + 1).padStart(2, '0')}</span><strong>${escapeHTML(chapter.title.trim() || `Capítulo ${index + 1}`)}</strong></button>`).join('');
+    $$('[data-studio-chapter]', byId('studioChapterList')).forEach(button => button.addEventListener('click', () => { saveStudioChapter(); activeDraftChapter = Number(button.dataset.studioChapter); renderStudioChapters(); }));
+    const current = draftBookChapters[activeDraftChapter];
+    byId('studioChapterTitle').value = current.title;
+    byId('studioChapterText').value = current.text;
+    byId('studioChapterPosition').textContent = `Capítulo ${activeDraftChapter + 1} de ${draftBookChapters.length}`;
+    byId('studioRemoveChapter').disabled = draftBookChapters.length <= 1;
+    updateStudioWordCount();
+  }
+  function updateStudioWordCount() {
+    const value = byId('studioChapterText').value.trim();
+    const words = value ? value.split(/\s+/).length : 0;
+    byId('studioWordCount').textContent = `${words} ${words === 1 ? 'palavra' : 'palavras'}`;
   }
 
   function parseTags(value) { return [...new Set(value.split(',').map(tag => tag.trim()).filter(Boolean))].slice(0, 20); }
@@ -881,12 +902,18 @@
     const editing = findEntry(byId('entryId').value);
     updateKindFields(Boolean((kind === 'file' && editing?.kind === 'file' && editing.file) || (kind === 'folder' && editing?.kind === 'folder' && editing.files?.length)));
   });
-  byId('addBookChapter').addEventListener('click', () => {
-    const chapters = readBookChapters();
-    chapters.push({ id: uid(), title: `Capítulo ${chapters.length + 1}`, text: '' });
-    renderBookChapters(chapters);
-    byId('bookChapterEditor').lastElementChild?.querySelector('[data-chapter-title]')?.focus();
+  byId('openBookWriter').addEventListener('click', () => {
+    saveStudioChapter();
+    byId('bookWriterTitle').innerHTML = `${escapeHTML(byId('entryTitle').value.trim() || 'Seu livro')}<span class="title-dot">.</span>`;
+    renderStudioChapters(); openModal(byId('bookWriterModal'));
+    setTimeout(() => byId('studioChapterText').focus(), 50);
   });
+  byId('closeBookWriter').addEventListener('click', () => { saveStudioChapter(); updateBookWriterSummary(); byId('bookWriterModal').close(); });
+  byId('finishBookWriting').addEventListener('click', () => { saveStudioChapter(); updateBookWriterSummary(); byId('bookWriterModal').close(); showToast('Capítulos atualizados. Guarde o livro para salvar as mudanças.'); });
+  byId('studioAddChapter').addEventListener('click', () => { saveStudioChapter(); draftBookChapters.push({ id: uid(), title: `Capítulo ${draftBookChapters.length + 1}`, text: '' }); activeDraftChapter = draftBookChapters.length - 1; renderStudioChapters(); byId('studioChapterTitle').focus(); });
+  byId('studioRemoveChapter').addEventListener('click', () => { if (draftBookChapters.length <= 1) return; draftBookChapters.splice(activeDraftChapter, 1); activeDraftChapter = Math.max(0, activeDraftChapter - 1); renderStudioChapters(); updateBookWriterSummary(); });
+  byId('studioChapterTitle').addEventListener('input', () => { draftBookChapters[activeDraftChapter].title = byId('studioChapterTitle').value; const button = $(`[data-studio-chapter="${activeDraftChapter}"]`, byId('studioChapterList')); if (button) button.querySelector('strong').textContent = byId('studioChapterTitle').value.trim() || `Capítulo ${activeDraftChapter + 1}`; });
+  byId('studioChapterText').addEventListener('input', () => { draftBookChapters[activeDraftChapter].text = byId('studioChapterText').value; updateStudioWordCount(); });
   if (!('webkitdirectory' in document.createElement('input'))) {
     byId('entryKind').querySelector('option[value="folder"]').disabled = true;
     byId('folderPickerFallback').hidden = false;
