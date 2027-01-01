@@ -530,18 +530,56 @@
     const result = document.createElement('div'); cleanChildren(source.body, result);
     return result.innerHTML.trim() || '<p><br></p>';
   }
-  function legacyTextToBookHTML(text) { return `<p>${escapeHTML(String(text || '')).replace(/\r?\n/g, '<br>') || '<br>'}</p>`; }
+  function legacyTextToBookHTML(text) {
+    const paragraphs = String(text || '').replace(/\r/g, '').split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
+    return paragraphs.map(part => `<p>${escapeHTML(part).replace(/\n/g, '<br>')}</p>`).join('') || '<p><br></p>';
+  }
   function bookHTMLToText(html) {
     const box = document.createElement('div'); box.innerHTML = sanitizeBookHTML(html);
     const blocks = new Set(['P', 'DIV', 'H2', 'H3', 'BLOCKQUOTE', 'UL', 'OL', 'LI']);
     const collect = node => node.nodeType === Node.TEXT_NODE ? node.nodeValue || '' : `${blocks.has(node.tagName) ? '\n' : ''}${node.tagName === 'BR' ? '\n' : [...node.childNodes].map(collect).join('')}${blocks.has(node.tagName) ? '\n' : ''}`;
     return collect(box).replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
-  function saveStudioPage() {
-    const chapter = draftBookChapters[activeDraftChapter];
-    if (!chapter) return;
-    if (!Array.isArray(chapter.pages) || !chapter.pages.length) chapter.pages = ['<p><br></p>'];
-    chapter.pages[activeDraftPage] = sanitizeBookHTML(byId('studioChapterText').innerHTML);
+  function saveStudioPage() { saveAllStudioPages(); }
+  function saveAllStudioPages() {
+    const chapter = draftBookChapters[activeDraftChapter], container = byId('bookPagesContainer');
+    if (!chapter || !container) return;
+    const editors = [...container.querySelectorAll('.book-page-editor')];
+    if (editors.length) chapter.pages = editors.map(editor => sanitizeBookHTML(editor.innerHTML));
+    if (!chapter.pages?.length) chapter.pages = ['<p><br></p>'];
+  }
+  function renderStudioPages(focusIndex = activeDraftPage) {
+    const chapter = draftBookChapters[activeDraftChapter], container = byId('bookPagesContainer');
+    if (!chapter || !container) return;
+    chapter.pages = Array.isArray(chapter.pages) && chapter.pages.length ? chapter.pages : ['<p><br></p>'];
+    activeDraftPage = Math.max(0, Math.min(focusIndex, chapter.pages.length - 1));
+    container.innerHTML = chapter.pages.map((html, index) => `<article class="book-page-paper" data-page-card="${index}"><div class="book-page-editor${studioPenEnabled ? ' ink-script' : ''}" ${index === activeDraftPage ? 'id="studioChapterText"' : ''} contenteditable="true" role="textbox" aria-multiline="true" aria-label="Página ${index + 1} do capítulo" data-page-index="${index}" data-placeholder="Escreva o capítulo aqui…">${sanitizeBookHTML(html)}</div><span class="book-page-number">${index + 1}</span></article>`).join('');
+    byId('studioPagePosition').textContent = `${chapter.pages.length} ${chapter.pages.length === 1 ? 'página' : 'páginas'}`;
+    byId('studioRemovePage').disabled = false;
+    updateStudioWordCount();
+  }
+  function paginateStudioPages(fromIndex) {
+    const chapter = draftBookChapters[activeDraftChapter], container = byId('bookPagesContainer');
+    if (!chapter || !container) return;
+    let index = fromIndex, changed = false, guard = 0;
+    while (index < container.children.length && guard++ < 30) {
+      const editor = container.children[index]?.querySelector('.book-page-editor');
+      if (!editor || editor.scrollHeight <= editor.clientHeight + 2) { index++; continue; }
+      let next = container.children[index + 1]?.querySelector('.book-page-editor');
+      if (!next) {
+        const pageNumber = container.children.length + 1;
+        const card = document.createElement('article'); card.className = 'book-page-paper';
+        card.innerHTML = `<div class="book-page-editor${studioPenEnabled ? ' ink-script' : ''}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Página ${pageNumber} do capítulo" data-page-index="${pageNumber - 1}" data-placeholder="Escreva o capítulo aqui…"><p><br></p></div><span class="book-page-number">${pageNumber}</span>`;
+        container.append(card); chapter.pages.splice(index + 1, 0, '<p><br></p>'); next = card.querySelector('.book-page-editor');
+        container.querySelectorAll('.book-page-paper').forEach((item, pageIndex) => { item.dataset.pageCard = String(pageIndex); item.querySelector('.book-page-number').textContent = String(pageIndex + 1); const field = item.querySelector('.book-page-editor'); field.dataset.pageIndex = String(pageIndex); field.setAttribute('aria-label', `Página ${pageIndex + 1} do capítulo`); });
+      }
+      const block = editor.lastElementChild;
+      if (!block || editor.childElementCount <= 1) break;
+      next.insertBefore(block, next.firstChild);
+      changed = true;
+      if (next.scrollHeight > next.clientHeight + 2) index++;
+    }
+    if (changed) { saveAllStudioPages(); byId('studioPagePosition').textContent = `${chapter.pages.length} ${chapter.pages.length === 1 ? 'página' : 'páginas'}`; }
   }
   function restoreBookSelection() {
     const editor = byId('studioChapterText'), selection = window.getSelection();
@@ -551,27 +589,21 @@
     }
   }
   function loadStudioPage(index) {
-    saveStudioPage();
-    const chapter = draftBookChapters[activeDraftChapter];
-    chapter.pages = Array.isArray(chapter.pages) && chapter.pages.length ? chapter.pages : ['<p><br></p>'];
-    activeDraftPage = Math.max(0, Math.min(index, chapter.pages.length - 1));
-    byId('studioChapterText').innerHTML = sanitizeBookHTML(chapter.pages[activeDraftPage]);
-    byId('studioChapterText').dataset.empty = String(!bookHTMLToText(chapter.pages[activeDraftPage]));
-    byId('studioPagePosition').textContent = `Página ${activeDraftPage + 1} de ${chapter.pages.length}`;
-    byId('studioPageNumber').textContent = String(activeDraftPage + 1);
-    byId('studioPrevPage').disabled = activeDraftPage === 0;
-    byId('studioNextPage').disabled = activeDraftPage >= chapter.pages.length - 1;
-    updateStudioWordCount();
+    saveAllStudioPages(); renderStudioPages(index);
+    const editor = byId('studioChapterText');
+    editor?.closest('.book-page-paper')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    editor?.focus();
   }
   function readBookChapters() {
     return draftBookChapters.map((chapter, index) => {
+      saveAllStudioPages();
       const pages = (Array.isArray(chapter.pages) && chapter.pages.length ? chapter.pages : [legacyTextToBookHTML(chapter.text || '')]).map(sanitizeBookHTML);
       return { id: chapter.id || uid(), title: chapter.title.trim() || `Capítulo ${index + 1}`, subtitle: (chapter.subtitle || '').trim(), pages, text: pages.map(bookHTMLToText).filter(Boolean).join('\n\n') };
     });
   }
   function saveStudioChapter() {
     if (!draftBookChapters.length) return;
-    saveStudioPage();
+    saveAllStudioPages();
     draftBookChapters[activeDraftChapter].title = byId('studioChapterTitle').value;
     draftBookChapters[activeDraftChapter].subtitle = byId('studioChapterSubtitle').value;
     draftBookChapters[activeDraftChapter].text = draftBookChapters[activeDraftChapter].pages.map(bookHTMLToText).filter(Boolean).join('\n\n');
@@ -585,11 +617,10 @@
     byId('studioChapterTitle').value = current.title;
     byId('studioChapterSubtitle').value = current.subtitle || '';
     current.pages = Array.isArray(current.pages) && current.pages.length ? current.pages.map(sanitizeBookHTML) : [legacyTextToBookHTML(current.text || '')];
-    byId('studioChapterText').classList.toggle('ink-script', studioPenEnabled);
     byId('studioPenToggle').setAttribute('aria-pressed', String(studioPenEnabled));
     byId('studioChapterPosition').textContent = `Capítulo ${activeDraftChapter + 1} de ${draftBookChapters.length}`;
     byId('studioRemoveChapter').disabled = draftBookChapters.length <= 1;
-    activeDraftPage = 0; loadStudioPage(activeDraftPage);
+    activeDraftPage = 0; renderStudioPages(activeDraftPage);
   }
   function updateStudioWordCount() {
     const chapter = draftBookChapters[activeDraftChapter];
@@ -981,18 +1012,42 @@
   byId('studioRemoveChapter').addEventListener('click', () => { if (draftBookChapters.length <= 1) return; draftBookChapters.splice(activeDraftChapter, 1); activeDraftChapter = Math.max(0, activeDraftChapter - 1); renderStudioChapters(); updateBookWriterSummary(); });
   byId('studioChapterTitle').addEventListener('input', () => { draftBookChapters[activeDraftChapter].title = byId('studioChapterTitle').value; const button = $(`[data-studio-chapter="${activeDraftChapter}"]`, byId('studioChapterList')); if (button) button.querySelector('strong').textContent = byId('studioChapterTitle').value.trim() || `Capítulo ${activeDraftChapter + 1}`; });
   byId('studioChapterSubtitle').addEventListener('input', () => { draftBookChapters[activeDraftChapter].subtitle = byId('studioChapterSubtitle').value; });
-  byId('studioChapterText').addEventListener('input', () => { byId('studioChapterText').dataset.empty = String(!byId('studioChapterText').innerText.trim()); saveStudioPage(); draftBookChapters[activeDraftChapter].text = draftBookChapters[activeDraftChapter].pages.map(bookHTMLToText).filter(Boolean).join('\n\n'); updateStudioWordCount(); });
-  byId('studioPenToggle').addEventListener('click', () => { studioPenEnabled = !studioPenEnabled; byId('studioChapterText').classList.toggle('ink-script', studioPenEnabled); byId('studioPenToggle').setAttribute('aria-pressed', String(studioPenEnabled)); });
-  byId('studioPrevPage').addEventListener('click', () => { if (activeDraftPage > 0) loadStudioPage(activeDraftPage - 1); });
-  byId('studioNextPage').addEventListener('click', () => { if (activeDraftPage < draftBookChapters[activeDraftChapter].pages.length - 1) loadStudioPage(activeDraftPage + 1); });
-  byId('studioAddPage').addEventListener('click', () => { saveStudioChapter(); draftBookChapters[activeDraftChapter].pages.push('<p><br></p>'); loadStudioPage(draftBookChapters[activeDraftChapter].pages.length - 1); byId('studioChapterText').focus(); });
+  byId('bookPagesContainer').addEventListener('focusin', event => {
+    const editor = event.target.closest('.book-page-editor'); if (!editor) return;
+    saveAllStudioPages(); activeDraftPage = Number(editor.dataset.pageIndex);
+    byId('bookPagesContainer').querySelectorAll('.book-page-editor').forEach(item => item.removeAttribute('id'));
+    editor.id = 'studioChapterText';
+  });
+  byId('bookPagesContainer').addEventListener('input', event => {
+    const editor = event.target.closest('.book-page-editor'); if (!editor) return;
+    activeDraftPage = Number(editor.dataset.pageIndex); saveAllStudioPages();
+    draftBookChapters[activeDraftChapter].text = draftBookChapters[activeDraftChapter].pages.map(bookHTMLToText).filter(Boolean).join('\n\n');
+    updateStudioWordCount(); requestAnimationFrame(() => paginateStudioPages(activeDraftPage));
+  });
+  byId('bookPagesContainer').addEventListener('keydown', event => {
+    const editor = event.target.closest('.book-page-editor'); if (!editor) return;
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); byId('studioAddPage').click(); }
+  });
+  byId('studioPenToggle').addEventListener('click', () => { studioPenEnabled = !studioPenEnabled; $$('.book-page-editor', byId('bookPagesContainer')).forEach(editor => editor.classList.toggle('ink-script', studioPenEnabled)); byId('studioPenToggle').setAttribute('aria-pressed', String(studioPenEnabled)); });
+  byId('studioRemovePage').addEventListener('click', () => {
+    const chapter = draftBookChapters[activeDraftChapter]; if (!chapter) return;
+    if (!window.confirm(`Apagar a página ${activeDraftPage + 1} e todo o texto dela?`)) return;
+    saveAllStudioPages();
+    if (chapter.pages.length === 1) chapter.pages[0] = '<p><br></p>';
+    else chapter.pages.splice(activeDraftPage, 1);
+    activeDraftPage = Math.max(0, Math.min(activeDraftPage, chapter.pages.length - 1)); renderStudioPages(activeDraftPage); showToast('Página apagada.');
+  });
+  byId('studioAddPage').addEventListener('click', () => {
+    const chapter = draftBookChapters[activeDraftChapter]; saveAllStudioPages();
+    chapter.pages.splice(activeDraftPage + 1, 0, '<p><br></p>'); activeDraftPage++;
+    renderStudioPages(activeDraftPage); byId('studioChapterText').focus();
+  });
   document.addEventListener('selectionchange', () => { const selection = window.getSelection(), editor = byId('studioChapterText'); if (selection?.rangeCount && editor?.contains(selection.anchorNode) && editor.contains(selection.focusNode)) savedBookRange = selection.getRangeAt(0).cloneRange(); });
   $$('.book-format-toolbar button').forEach(button => button.addEventListener('mousedown', event => event.preventDefault()));
   $$('[data-book-command]').forEach(button => button.addEventListener('click', () => { byId('studioChapterText').focus(); restoreBookSelection(); document.execCommand(button.dataset.bookCommand, false); saveStudioPage(); updateStudioWordCount(); }));
   byId('bookBlockStyle').addEventListener('change', event => { byId('studioChapterText').focus(); restoreBookSelection(); document.execCommand('formatBlock', false, event.target.value); saveStudioPage(); });
   byId('studioUndo').addEventListener('click', () => { byId('studioChapterText').focus(); restoreBookSelection(); document.execCommand('undo'); saveStudioPage(); updateStudioWordCount(); });
   byId('studioRedo').addEventListener('click', () => { byId('studioChapterText').focus(); restoreBookSelection(); document.execCommand('redo'); saveStudioPage(); updateStudioWordCount(); });
-  byId('studioChapterText').addEventListener('keydown', event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); byId('studioAddPage').click(); } });
   byId('penToggle').addEventListener('click', () => { studioPenEnabled = !studioPenEnabled; byId('detailModal').classList.toggle('ink-script', studioPenEnabled); byId('penToggle').setAttribute('aria-pressed', String(studioPenEnabled)); $$('.chapter-text', byId('bookReader')).forEach(text => text.classList.toggle('ink-script', studioPenEnabled)); });
   if (!('webkitdirectory' in document.createElement('input'))) {
     byId('entryKind').querySelector('option[value="folder"]').disabled = true;

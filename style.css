@@ -913,10 +913,11 @@ body{background:radial-gradient(ellipse at 82% -10%,#3b20231c,transparent 38%),v
 .book-format-toolbar button:hover,.book-format-toolbar button:focus-visible{border-color:#78545a;background:#2a1e20;color:#fff1e8}
 .book-format-toolbar select{flex:none;min-height:35px;padding:0 26px 0 9px;border:1px solid #49383b;border-radius:4px;background:#21191b;color:#eaded4;font-size:12px}
 .format-divider{flex:none;width:1px;height:22px;background:#473539}
-.book-page-wrap{min-height:0;overflow:auto;padding:7px 14px 18px;scrollbar-color:#60464a transparent}
-.book-page-paper{position:relative;width:min(100%,820px);height:720px;min-height:620px;margin:0 auto;padding:clamp(28px,5vw,75px) clamp(24px,6vw,86px) 58px;border:1px solid #d0c0aa;background:#f1e7d8;color:#332622;box-shadow:0 10px 30px #0005,inset 7px 0 #e8dbca}
-.book-page-editor{height:580px;min-height:0;overflow:auto;color:#332622;font:400 20px/1.85 var(--serif);outline:0;overflow-wrap:anywhere;white-space:normal;caret-color:#7c3c45}
-#studioChapterText.book-page-editor{width:100%;height:580px;min-height:0;justify-self:stretch;padding:0;border:0;background:transparent;color:#332622;font:400 20px/1.85 var(--serif);white-space:normal;overflow:auto;resize:none}
+.book-page-wrap{min-height:0;overflow:auto;padding:7px 14px 18px;scrollbar-color:#60464a transparent;display:flex;flex-direction:column;align-items:center;gap:22px}
+.book-page-paper{position:relative;flex:none;width:min(100%,794px);aspect-ratio:210/297;margin:0 auto;padding:clamp(28px,5vw,75px) clamp(24px,6vw,86px) 58px;border:1px solid #d0c0aa;background:#f1e7d8;color:#332622;box-shadow:0 10px 30px #0005,inset 7px 0 #e8dbca}
+.book-page-editor{width:100%;height:100%;min-height:0;overflow:hidden;color:#332622;font:400 20px/1.85 var(--serif);outline:0;overflow-wrap:anywhere;white-space:normal;caret-color:#7c3c45}
+.book-page-editor:focus-visible{outline:2px solid #9b655d;outline-offset:5px}
+#studioChapterText.book-page-editor{width:100%;height:100%;min-height:0;justify-self:stretch;padding:0;border:0;background:transparent;color:#332622;font:400 20px/1.85 var(--serif);white-space:normal;overflow:hidden;resize:none}
 .book-page-editor:empty:before{content:attr(data-placeholder);color:#99877b;font-style:italic;pointer-events:none}
 #studioChapterText[data-empty="true"]:before{content:attr(data-placeholder);color:#99877b;font-style:italic;pointer-events:none}
 .book-page-editor p{margin:0 0 .8em}.book-page-editor h2,.book-page-editor h3{font-family:var(--poem-font);line-height:1.2}.book-page-editor h2{margin:.25em 0 .7em;font-size:2em}.book-page-editor h3{margin:.3em 0 .65em;font-size:1.55em}.book-page-editor blockquote{margin:1.25em 0;padding-left:1em;border-left:2px solid #9c665e;color:#75534c;font-style:italic}.book-page-editor ul{padding-left:1.5em}.book-page-editor [data-align="center"]{text-align:center}.book-page-editor [data-align="right"]{text-align:right}.book-page-editor [data-align="justify"]{text-align:justify}
@@ -944,3 +945,11 @@ body{background:radial-gradient(ellipse at 82% -10%,#3b20231c,transparent 38%),v
   .book-format-toolbar{gap:2px;padding:4px}.book-format-toolbar button{min-width:32px;height:32px;padding-inline:7px}.book-format-toolbar select{min-height:32px;max-width:112px;font-size:10px}.book-page-paper{height:500px;min-height:460px;padding:23px 17px 43px}.book-page-editor{height:410px;min-height:0;font-size:17px}#studioChapterText.book-page-editor{height:410px;min-height:0;font-size:17px}.book-page-editor.ink-script,#studioChapterText.book-page-editor.ink-script{font-size:25px}.book-page-nav{display:grid;grid-template-columns:1fr 1fr}.book-page-nav>span{grid-column:1/-1;grid-row:1}.book-page-nav .primary-button{grid-column:1/-1;width:100%}
 }
 @media(prefers-reduced-motion:reduce){.quick-action:hover{transform:none}}
+
+/* Paginação do editor: folhas A4 em sequência, com leitura vertical. */
+.book-page-wrap{display:flex;flex-direction:column;align-items:center;gap:22px}
+.book-page-paper{flex:none;width:min(100%,794px);height:auto;min-height:0;aspect-ratio:210/297}
+.book-page-editor,#studioChapterText.book-page-editor{height:100%;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b6a18d transparent}
+.book-page-editor:focus-visible{outline:2px solid #9b655d;outline-offset:5px}
+.book-page-nav{justify-content:flex-end}.book-page-nav>span{margin-right:auto}.book-page-nav button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:760px){.book-page-wrap{gap:14px}.book-page-paper{width:100%;height:auto;min-height:0}.book-page-editor,#studioChapterText.book-page-editor{height:100%;min-height:0}}
