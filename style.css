@@ -952,4 +952,45 @@ body{background:radial-gradient(ellipse at 82% -10%,#3b20231c,transparent 38%),v
 .book-page-editor,#studioChapterText.book-page-editor{height:100%;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#b6a18d transparent}
 .book-page-editor:focus-visible{outline:2px solid #9b655d;outline-offset:5px}
 .book-page-nav{justify-content:flex-end}.book-page-nav>span{margin-right:auto}.book-page-nav button:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:760px){.book-page-wrap{gap:14px}.book-page-paper{width:100%;height:auto;min-height:0}.book-page-editor,#studioChapterText.book-page-editor{height:100%;min-height:0}}
+.book-page-paper{box-sizing:border-box}
+@media(max-width:760px){
+  .book-writer-modal{width:100vw;height:100dvh;max-height:100dvh}
+  .book-writer-top{min-height:52px;padding:8px 13px}
+  .book-writer-top h2{font-size:23px}
+  .book-writer-top p{display:none}
+  .book-writer-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:0}
+  .book-writer-sidebar{max-height:68px;padding:5px 9px;border-right:0;border-bottom:1px solid var(--line-soft)}
+  .book-writer-sidebar-head{height:24px;margin:0 0 3px;font-size:9px}
+  .book-writer-sidebar-head .secondary-button{min-height:25px;padding:0 8px;font-size:10px}
+  #studioChapterList{display:flex;gap:5px;overflow-x:auto;padding:0 0 3px;scrollbar-width:thin}
+  .studio-chapter{min-width:112px;min-height:32px;padding:4px 7px;font-size:11px}
+  .book-writing-page{min-height:0;grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px;overflow:hidden;padding:8px 8px 9px}
+  .book-writing-heading{width:100%;margin:0}
+  .book-writing-heading label{margin:2px 0 3px;font-size:9px}
+  .book-writing-heading input{min-height:35px;margin:0 0 3px;padding:5px 8px;font-size:19px!important}
+  .book-writing-heading .chapter-subtitle-input{font-size:14px!important}
+  .book-writing-tools{gap:5px;margin-top:2px}
+  .book-writing-tools .secondary-button{min-height:30px;padding:0 8px;font-size:10px}
+  .book-writing-tools #studioWordCount{margin-left:auto;font-size:10px}
+  .book-format-toolbar{width:100%;min-height:34px;gap:3px;margin:0;padding:3px;justify-content:flex-start}
+  .book-format-toolbar button{min-width:33px;height:32px;padding:0 7px}
+  .book-format-toolbar select{min-height:32px;max-width:110px}
+  .book-page-wrap{width:100%;min-height:0;gap:12px;overflow:auto;padding:2px 0 8px}
+  .book-page-paper{width:100%;height:max(420px,70dvh);min-height:0;aspect-ratio:auto;padding:20px 16px 42px;box-shadow:0 4px 16px #0004}
+  .book-page-editor,#studioChapterText.book-page-editor{height:100%;min-height:0;font-size:18px;line-height:1.72}
+  .book-page-editor.ink-script,#studioChapterText.book-page-editor.ink-script{font-size:25px;line-height:1.5}
+  .book-page-nav{gap:5px;margin:0}
+  .book-page-nav button{min-height:34px;padding:0 8px;font-size:10px}
+  .book-page-nav>span{width:auto;text-align:left;font-size:10px}
+  .book-page-nav .primary-button{margin-left:auto}
+  .book-writer-footer{min-height:48px;padding:6px 10px}
+  .book-writer-layout:has(.book-page-editor:focus) .book-writer-sidebar{max-height:48px;padding-block:3px}
+  .book-writing-page:has(.book-page-editor:focus) .book-writing-heading>label,
+  .book-writing-page:has(.book-page-editor:focus) .book-writing-heading>input{display:none}
+}
+@media(max-width:400px){
+  .book-writing-page{padding-inline:6px}
+  .book-page-paper{height:max(400px,68dvh);padding:18px 13px 38px}
+  .book-page-editor,#studioChapterText.book-page-editor{font-size:17px;line-height:1.68}
+  .book-page-nav button{padding-inline:6px;font-size:9px}
+}
