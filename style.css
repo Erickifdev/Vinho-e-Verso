@@ -101,6 +101,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .content-tab:before{font-size:13px;color:#aa796c}
 .content-tab[data-viewfolder='all']:before{content:'⌂'}
 .content-tab[data-viewfolder='poemas']:before{content:'¶'}
+.content-tab[data-viewfolder='books']:before{content:'▤'}
 .content-tab[data-viewfolder='anotacoes']:before{content:'≡'}
 .content-tab[data-viewfolder='ideias']:before{content:'✳'}
 .content-tab[data-viewfolder='projetos']:before{content:'◌'}

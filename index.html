@@ -11,11 +11,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Allura&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style%20-%20Copia.css">
   <script defer src="https://unpkg.com/@supabase/supabase-js@2"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script defer src="supabase-config.js"></script>
-  <script src="script.js" defer></script>
+  <script src="script%20-%20Copia.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#libraryView">Ir para o conteúdo</a>
@@ -27,6 +27,7 @@
       <nav class="main-nav" aria-label="Suas coleções">
         <button class="nav-link active" data-folder="all"><span class="nav-icon" aria-hidden="true">▦</span><span>Tudo</span><span class="nav-count" id="countAll">0</span></button>
         <button class="nav-link" data-folder="poemas"><span class="nav-icon" aria-hidden="true">✎</span><span>Poemas</span><span class="nav-count" id="countPoemas">0</span></button>
+        <button class="nav-link" data-folder="books"><span class="nav-icon" aria-hidden="true">▤</span><span>Livros</span><span class="nav-count" id="countBooks">0</span></button>
         <button class="nav-link" data-folder="ideias"><span class="nav-icon" aria-hidden="true">✧</span><span>Ideias</span><span class="nav-count" id="countIdeias">0</span></button>
         <button class="nav-link" data-folder="projetos"><span class="nav-icon" aria-hidden="true">◈</span><span>Projetos</span><span class="nav-count" id="countProjetos">0</span></button>
         <button class="nav-link" data-folder="anotacoes"><span class="nav-icon" aria-hidden="true">▤</span><span>Anotações</span><span class="nav-count" id="countAnotacoes">0</span></button>
@@ -51,7 +52,7 @@
 
       <section class="page active-page" id="libraryView">
         <div class="welcome-row"><div class="welcome-copy-block"><div class="eyebrow" id="welcomeEyebrow">ARQUIVO PESSOAL</div><h1 id="pageTitle">Palavras que ficam<span class="title-dot">.</span></h1><p class="welcome-copy" id="pageDescription">Um arquivo pessoal para seus poemas, textos, ideias e projetos.</p></div></div>
-        <nav class="content-tabs" aria-label="Abas da biblioteca"><button class="content-tab active" data-viewfolder="all">Tudo</button><button class="content-tab" data-viewfolder="poemas">Poemas</button><button class="content-tab" data-viewfolder="anotacoes">Anotações</button><button class="content-tab" data-viewfolder="ideias">Ideias</button><button class="content-tab" data-viewfolder="projetos">Projetos</button><button class="content-tab" data-viewfolder="arquivos">Arquivos</button></nav>
+        <nav class="content-tabs" aria-label="Abas da biblioteca"><button class="content-tab active" data-viewfolder="all">Tudo</button><button class="content-tab" data-viewfolder="poemas">Poemas</button><button class="content-tab" data-viewfolder="books">Livros</button><button class="content-tab" data-viewfolder="anotacoes">Anotações</button><button class="content-tab" data-viewfolder="ideias">Ideias</button><button class="content-tab" data-viewfolder="projetos">Projetos</button><button class="content-tab" data-viewfolder="arquivos">Arquivos</button></nav>
         <section class="poem-intro" id="poemIntro" hidden><div class="poem-intro-copy"><span class="poem-overline">CADERNO DE POEMAS</span><h2>Versos em<br>seu próprio tempo.</h2><p>Uma página tranquila para escrever, guardar e voltar aos seus poemas.</p><button class="primary-button" id="newPoem"><span aria-hidden="true">＋</span> Escrever poema</button></div><div class="poem-total"><strong id="poemTotal">0</strong><span>poemas<br>guardados</span></div></section>
         <section class="category-showcase" id="categoryShowcase" hidden><div class="showcase-symbol" id="showcaseSymbol" aria-hidden="true">✧</div><div class="showcase-copy"><span class="poem-overline" id="showcaseEyebrow">SEU ESPAÇO</span><h2 id="showcaseHeading">Um lugar para suas coisas.</h2><p id="showcaseDescription"></p></div><div class="showcase-action"><strong id="showcaseCount">0</strong><span id="showcaseCountLabel">itens</span><button class="primary-button" id="newCategoryEntry"><span aria-hidden="true">＋</span> <span id="showcaseButtonLabel">Guardar</span></button></div></section>
         <section class="resume-bar" id="resumeBar" hidden aria-label="Atalhos de leitura"><div class="resume-copy"><span class="poem-overline">CONTINUE DE ONDE PAROU</span><button class="resume-link" type="button" id="resumeLink" hidden></button></div><button class="secondary-button" type="button" id="randomPoem" hidden>Ler um poema ao acaso</button></section>
